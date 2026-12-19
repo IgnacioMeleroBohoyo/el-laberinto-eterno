@@ -1,0 +1,1971 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>El Laberinto Eterno — escapa si puedes</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#07090f;font-family:Georgia,'Times New Roman',serif;color:#e8dfc8}
+  #lienzo{position:fixed;inset:0;display:block}
+  .oculto{display:none!important}
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+  #mira{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,240,200,.9);box-shadow:0 0 6px #000}
+  #brujula{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:340px;height:30px;overflow:hidden;background:rgba(8,10,16,.55);border:1px solid rgba(212,175,55,.45);border-radius:15px}
+  #brujulaInt{position:absolute;top:0;height:30px;white-space:nowrap;font-size:15px;line-height:30px;letter-spacing:2px;color:#d8c690}
+  #brujula:after{content:'';position:absolute;left:50%;top:2px;width:2px;height:10px;background:#e8c860}
+  #objetivo{position:absolute;top:54px;left:50%;transform:translateX(-50%);max-width:88vw;text-align:center;background:rgba(8,10,16,.62);border:1px solid rgba(212,175,55,.5);border-radius:12px;padding:8px 18px;font-size:17px;color:#f0e2b6;text-shadow:0 1px 3px #000}
+  #objetivo b{color:#ffd968}
+  #estado{position:absolute;left:18px;bottom:18px;background:rgba(8,10,16,.55);border:1px solid rgba(212,175,55,.4);border-radius:12px;padding:10px 14px;min-width:190px}
+  #corazones{font-size:22px;letter-spacing:3px;color:#ff5a5a;text-shadow:0 0 8px rgba(255,0,0,.5)}
+  #corazones .vacio{color:#4a3a3a;text-shadow:none}
+  .barra{height:8px;background:rgba(255,255,255,.14);border-radius:4px;margin-top:7px;overflow:hidden}
+  .barra>i{display:block;height:100%;border-radius:4px;transition:width .15s}
+  #resistencia>i{background:linear-gradient(90deg,#7ec850,#c8e860)}
+  #destelloBarra>i{background:linear-gradient(90deg,#e8a030,#ffd968)}
+  .etiqueta{font-size:11px;letter-spacing:1px;color:#b8a878;margin-top:6px;text-transform:uppercase}
+  #bolsillo{position:absolute;right:18px;bottom:18px;text-align:right;background:rgba(8,10,16,.55);border:1px solid rgba(212,175,55,.4);border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.5}
+  #minimapa{position:absolute;right:18px;top:54px;width:150px;height:150px;border:2px solid rgba(212,175,55,.55);border-radius:50%;background:rgba(5,7,12,.72);box-shadow:0 4px 18px rgba(0,0,0,.6)}
+  #interaccion{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);background:rgba(8,10,16,.78);border:1px solid #d4af37;border-radius:12px;padding:10px 20px;font-size:18px;color:#ffe9a8;white-space:nowrap}
+  #interaccion .tecla{display:inline-block;background:#d4af37;color:#191204;border-radius:6px;padding:1px 9px;font-weight:bold;margin-right:8px;font-family:Arial,sans-serif}
+  #aviso{position:absolute;left:50%;bottom:27%;transform:translateX(-50%);font-size:20px;color:#fff;text-shadow:0 2px 8px #000;text-align:center;opacity:0;transition:opacity .3s;max-width:90vw}
+  #sectorBanner{position:absolute;left:0;right:0;top:26%;text-align:center;opacity:0;transition:opacity .8s}
+  #sectorBanner h2{font-size:52px;letter-spacing:8px;color:#f4e3ac;text-shadow:0 0 30px rgba(212,175,55,.55),0 3px 6px #000}
+  #sectorBanner p{font-size:19px;font-style:italic;color:#cfc4a0;text-shadow:0 2px 5px #000;margin-top:6px}
+  #dano{position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at center,transparent 42%,rgba(180,0,0,.55) 100%);opacity:0;transition:opacity .18s}
+  #persecucion{position:absolute;left:50%;top:110px;transform:translateX(-50%);font-size:17px;color:#ff7a6a;letter-spacing:3px;text-shadow:0 0 12px rgba(255,40,0,.8);opacity:0;transition:opacity .3s}
+  /* ---------- Pantallas ---------- */
+  .pantalla{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 35%,rgba(24,30,48,.88),rgba(4,5,9,.96) 75%);text-align:center;padding:20px;overflow-y:auto}
+  .pantalla h1{font-size:min(74px,11vw);letter-spacing:10px;color:#f4e3ac;text-shadow:0 0 42px rgba(212,175,55,.5),0 4px 8px #000;line-height:1.05}
+  .pantalla h1 span{color:#c8432b}
+  .lema{font-style:italic;font-size:19px;color:#c9bb92;margin:14px 0 6px;max-width:640px;line-height:1.5}
+  .boton{pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#3a2f14,#241c08);color:#ffe9a8;border:1px solid #d4af37;border-radius:12px;padding:14px 42px;font-size:20px;font-family:Georgia,serif;letter-spacing:2px;margin:7px;min-width:300px;transition:all .15s}
+  .boton:hover{background:linear-gradient(180deg,#5a481c,#382b0d);transform:translateY(-1px);box-shadow:0 6px 22px rgba(212,175,55,.35)}
+  .boton:disabled{opacity:.38;cursor:default;transform:none;box-shadow:none}
+  .boton.pequeno{min-width:200px;padding:10px 24px;font-size:16px}
+  .tarjeta{background:rgba(10,12,20,.82);border:1px solid rgba(212,175,55,.5);border-radius:16px;padding:24px 32px;max-width:680px;width:94vw;text-align:left;line-height:1.65;font-size:16px}
+  .tarjeta h3{color:#ffd968;letter-spacing:2px;margin:14px 0 6px;font-size:18px}
+  .tarjeta h3:first-child{margin-top:0}
+  .tarjeta .tecla{display:inline-block;background:#2c2c38;border:1px solid #8a7a4a;border-bottom-width:3px;border-radius:6px;padding:0 8px;font-family:Arial,sans-serif;font-size:13px;color:#ffe9a8;margin:1px 2px}
+  .fila{display:flex;justify-content:space-between;align-items:center;gap:16px;margin:10px 0}
+  .fila label{font-size:16px}
+  select,input[type=range]{pointer-events:auto;accent-color:#d4af37;font-size:16px}
+  select{background:#1a1c28;color:#ffe9a8;border:1px solid #8a7a4a;border-radius:8px;padding:6px 10px}
+  #progresoGuardado{color:#a99c72;font-size:15px;margin-top:4px;font-style:italic}
+  .creditos{margin-top:22px;font-size:13px;color:#7d7358;letter-spacing:1px}
+  #finStats{font-size:20px;line-height:1.9;color:#e8dfc8}
+  #finStats b{color:#ffd968}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="lienzo"></canvas>
+<div id="dano"></div>
+
+<div id="hud" class="oculto">
+  <div id="brujula"><div id="brujulaInt"></div></div>
+  <div id="objetivo"></div>
+  <div id="persecucion">— TE HA VISTO —</div>
+  <canvas id="minimapa" width="300" height="300"></canvas>
+  <div id="mira"></div>
+  <div id="sectorBanner"><h2></h2><p></p></div>
+  <div id="aviso"></div>
+  <div id="interaccion" class="oculto"></div>
+  <div id="estado">
+    <div id="corazones"></div>
+    <div class="etiqueta">Resistencia</div>
+    <div class="barra" id="resistencia"><i style="width:100%"></i></div>
+    <div class="etiqueta">Destello de luz (clic)</div>
+    <div class="barra" id="destelloBarra"><i style="width:100%"></i></div>
+  </div>
+  <div id="bolsillo"></div>
+</div>
+
+<div id="menu" class="pantalla">
+  <h1>EL LABERINTO<br><span>ETERNO</span></h1>
+  <p class="lema">Cinco sectores de piedra, oscuridad y cosas que patrullan entre los muros.
+  Encuentra las llaves, supera las pruebas, salta donde no hay suelo… y escapa.</p>
+  <button class="boton" id="btnContinuar">▶ &nbsp;Continuar partida</button>
+  <div id="progresoGuardado"></div>
+  <button class="boton" id="btnNueva">✦ &nbsp;Nueva partida</button>
+  <button class="boton pequeno" id="btnAyuda">Cómo se juega</button>
+  <button class="boton pequeno" id="btnAjustes">Ajustes</button>
+  <p class="creditos">Gratis · sin registro · tu progreso se guarda en este navegador</p>
+</div>
+
+<div id="ayuda" class="pantalla oculto">
+  <div class="tarjeta">
+    <h3>🎯 TU MISIÓN</h3>
+    Atraviesa los <b>5 sectores</b> del laberinto y cruza la puerta final. Cada sector exige algo distinto:
+    una llave, placas de presión, palancas tras una zona de parkour, cristales de luz… La puerta de cada
+    sector está al <b>norte</b>. Si te pierdes, deja marcas de tiza y mira el minimapa: solo revela lo explorado.
+    <h3>⌨️ CONTROLES</h3>
+    <span class="tecla">W A S D</span> moverte · <span class="tecla">Ratón</span> mirar ·
+    <span class="tecla">Shift</span> correr · <span class="tecla">Espacio</span> saltar ·
+    <span class="tecla">C</span> agacharte (haces menos ruido)<br>
+    <span class="tecla">E</span> interactuar · <span class="tecla">Clic</span> destello de luz (aturde monstruos) ·
+    <span class="tecla">F</span> antorcha encender/apagar<br>
+    <span class="tecla">Q</span> marca de tiza · <span class="tecla">M</span> mapa grande ·
+    <span class="tecla">Esc</span> pausa · <span class="tecla">N</span> silencio
+    <h3>👁️ LOS QUE PATRULLAN</h3>
+    Te ven de lejos si llevas la antorcha encendida y te oyen si corres. Agáchate, apaga la antorcha o
+    rompe su línea de visión entre los muros. Si te alcanzan, pierdes un corazón. Los <b>santuarios</b> de
+    luz dorada te curan y son tu punto de reaparición: los monstruos no se acercan a ellos.
+    <h3>⚠️ PRUEBAS</h3>
+    Pinchos que salen del suelo, fosos con plataformas que saltar, palancas escondidas… y runas doradas
+    opcionales para los que quieran explorar cada rincón.
+  </div>
+  <button class="boton pequeno" id="btnVolverAyuda">Volver</button>
+</div>
+
+<div id="ajustes" class="pantalla oculto">
+  <div class="tarjeta">
+    <h3>⚙️ AJUSTES</h3>
+    <div class="fila"><label>Calidad gráfica</label>
+      <select id="selCalidad"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></div>
+    <div class="fila"><label>Sensibilidad del ratón</label>
+      <input type="range" id="rngSens" min="40" max="220" value="100"></div>
+    <div class="fila"><label>Volumen</label>
+      <input type="range" id="rngVol" min="0" max="100" value="80"></div>
+    <div class="fila"><label>Silencio total</label>
+      <input type="checkbox" id="chkSilencio"></div>
+  </div>
+  <button class="boton pequeno" id="btnVolverAjustes">Volver</button>
+</div>
+
+<div id="pausa" class="pantalla oculto">
+  <h1 style="font-size:48px">PAUSA</h1>
+  <p class="lema" id="pausaInfo"></p>
+  <button class="boton" id="btnSeguir">▶ &nbsp;Seguir escapando</button>
+  <button class="boton pequeno" id="btnPausaAyuda">Cómo se juega</button>
+  <button class="boton pequeno" id="btnPausaAjustes">Ajustes</button>
+  <button class="boton pequeno" id="btnSalirMenu">Guardar y salir al menú</button>
+</div>
+
+<div id="mapaGrande" class="pantalla oculto" style="background:rgba(4,5,9,.9)">
+  <h1 style="font-size:36px;letter-spacing:6px">MAPA DEL SECTOR</h1>
+  <p class="lema">Solo lo que has explorado. ✦ eres tú · ◆ puerta · ✚ santuario</p>
+  <canvas id="mapaCanvas" width="640" height="640" style="max-width:92vw;max-height:62vh;border:2px solid rgba(212,175,55,.6);border-radius:12px;background:#0a0c14"></canvas>
+  <button class="boton pequeno" id="btnCerrarMapa">Cerrar (M)</button>
+</div>
+
+<div id="fin" class="pantalla oculto">
+  <h1>¡HAS<br><span>ESCAPADO!</span></h1>
+  <p class="lema">El aire de fuera huele a lluvia y a libertad. Detrás de ti, los muros se cierran… por ahora.</p>
+  <div id="finStats"></div>
+  <button class="boton" id="btnOtraVez">✦ &nbsp;Jugar otra vez</button>
+  <button class="boton pequeno" id="btnFinMenu">Menú principal</button>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+// ============================================================
+// EL LABERINTO ETERNO — juego de progresión en el navegador.
+// Todo el código, texturas y sonido son propios y procedurales:
+// no se descarga ningún asset. Mundo determinista por semilla
+// (preparado para un futuro cooperativo con el mismo mundo).
+// ============================================================
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const lerp=(a,b,t)=>a+(b-a)*t;
+function rngSemilla(semilla){let a=semilla>>>0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const CELDA=4;              // metros por casilla del laberinto
+const ALTO_MURO=5.2;
+const OJO=1.62;
+
+// ---------- Sectores: la progresión completa ----------
+const SECTORES=[
+ {nombre:'SECTOR I',titulo:'La Piedra Dormida',tam:27,semilla:1103,
+  niebla:0x141a2c,cielo:0x0a0f1e,ambiente:0x8fa3cc,luna:0xbdd0ff,tintePared:0xd6d0c0,suelo:0xb0a892,
+  monstruos:1,velMonstruo:2.15,trampas:2,parkour:false,
+  requisito:{llave:1},objetivo:'Encuentra la <b>llave de bronce</b> y abre la puerta del norte'},
+ {nombre:'SECTOR II',titulo:'El Jardín Hundido',tam:33,semilla:2207,
+  niebla:0x10201a,cielo:0x081410,ambiente:0x7fb894,luna:0xc4ffd8,tintePared:0xc4d4b2,suelo:0x97a888,
+  monstruos:2,velMonstruo:2.4,trampas:5,parkour:false,
+  requisito:{placa:3},objetivo:'Pisa las <b>3 placas de presión</b> para liberar la puerta del norte'},
+ {nombre:'SECTOR III',titulo:'La Galería de Fuego',tam:37,semilla:3313,
+  niebla:0x241209,cielo:0x140a05,ambiente:0xd89868,luna:0xffd9a8,tintePared:0xdcc0a2,suelo:0xb49c80,
+  monstruos:3,velMonstruo:2.65,trampas:7,parkour:true,
+  requisito:{palanca:1,llave:1},objetivo:'Cruza el <b>foso de fuego</b> saltando, acciona la palanca y busca la llave'},
+ {nombre:'SECTOR IV',titulo:'La Cripta Azul',tam:41,semilla:4421,
+  niebla:0x0a1428,cielo:0x050a18,ambiente:0x6f8fd8,luna:0xa8c4ff,tintePared:0xbcc8e2,suelo:0x8e9ab4,
+  monstruos:4,velMonstruo:2.9,trampas:9,parkour:false,
+  requisito:{cristal:4},objetivo:'Enciende los <b>4 cristales de luz</b> repartidos por la cripta'},
+ {nombre:'SECTOR V',titulo:'El Corazón del Laberinto',tam:47,semilla:5531,
+  niebla:0x1c0a14,cielo:0x0e0510,ambiente:0xc47f9f,luna:0xffb8cc,tintePared:0xd4b8c4,suelo:0xa8909c,
+  monstruos:5,velMonstruo:3.15,trampas:12,parkour:true,
+  requisito:{llave:2,palanca:1},objetivo:'<b>2 llaves</b> y la palanca del foso abren la <b>puerta final</b>. ¡Escapa!'},
+];
+const NOMBRE_REQ={llave:'🗝️ Llaves',placa:'⬛ Placas',palanca:'🕹️ Palanca',cristal:'💎 Cristales'};
+
+// ---------- Ajustes y guardado ----------
+const ajustes=Object.assign({calidad:'alta',sens:1,volumen:.8,silencio:false},
+  JSON.parse(localStorage.getItem('laberinto-eterno-ajustes')||'{}'));
+function guardarAjustes(){localStorage.setItem('laberinto-eterno-ajustes',JSON.stringify(ajustes));}
+function leerPartida(){try{return JSON.parse(localStorage.getItem('laberinto-eterno-partida')||'null');}catch(e){return null;}}
+
+// ---------- Escena ----------
+const lienzo=$('lienzo');
+const renderer=new THREE.WebGLRenderer({canvas:lienzo,antialias:true,powerPreference:'high-performance'});
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.3;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const escena=new THREE.Scene();
+const camara=new THREE.PerspectiveCamera(74,1,.08,260);
+function redimensionar(){
+  renderer.setSize(innerWidth,innerHeight);
+  const pr=ajustes.calidad==='alta'?Math.min(devicePixelRatio,2):ajustes.calidad==='media'?Math.min(devicePixelRatio,1.5):1;
+  renderer.setPixelRatio(pr);
+  camara.aspect=innerWidth/innerHeight;camara.updateProjectionMatrix();
+}
+addEventListener('resize',redimensionar);redimensionar();
+
+const luzAmbiente=new THREE.HemisphereLight(0x8fa3cc,0x1c1a14,.68);escena.add(luzAmbiente);
+const luna=new THREE.DirectionalLight(0xbdd0ff,1.2);
+luna.castShadow=true;
+luna.shadow.mapSize.set(2048,2048);
+luna.shadow.camera.left=-46;luna.shadow.camera.right=46;
+luna.shadow.camera.top=46;luna.shadow.camera.bottom=-46;
+luna.shadow.camera.near=1;luna.shadow.camera.far=160;
+luna.shadow.bias=-0.0006;luna.shadow.normalBias=.05;
+escena.add(luna);escena.add(luna.target);
+const luzAntorcha=new THREE.PointLight(0xffa640,15,22,1.7);escena.add(luzAntorcha);
+// Reserva de luces para las antorchas de pared más cercanas
+const lucesPared=[];
+for(let i=0;i<5;i++){const l=new THREE.PointLight(0xff9040,0,17,1.8);escena.add(l);lucesPared.push(l);}
+
+// Estrellas y luna visual
+{
+  const n=900,pos=new Float32Array(n*3),r=rngSemilla(99);
+  for(let i=0;i<n;i++){const a=r()*Math.PI*2,e=Math.acos(r()*.92),d=230;
+    pos[i*3]=Math.sin(e)*Math.cos(a)*d;pos[i*3+1]=Math.cos(e)*d*.55+18;pos[i*3+2]=Math.sin(e)*Math.sin(a)*d;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const estrellas=new THREE.Points(g,new THREE.PointsMaterial({color:0xcdd8ff,size:1.15,sizeAttenuation:false,fog:false,transparent:true,opacity:.85}));
+  estrellas.name='estrellas';escena.add(estrellas);
+}
+
+// ---------- Texturas procedurales (canvas) ----------
+function texturaCanvas(tam,dibujar,repX=1,repY=1){
+  const c=document.createElement('canvas');c.width=c.height=tam;
+  dibujar(c.getContext('2d'),tam);
+  const t=new THREE.CanvasTexture(c);
+  t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repX,repY);
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  return t;
+}
+function grano(ctx,tam,r,cantidad,alfa){
+  for(let i=0;i<cantidad;i++){
+    const v=Math.floor(r()*70)-35;
+    ctx.fillStyle=`rgba(${128+v},${124+v},${112+v},${alfa})`;
+    ctx.fillRect(r()*tam,r()*tam,1+r()*3,1+r()*3);
+  }
+}
+const texPiedra=texturaCanvas(256,(ctx,t)=>{
+  const r=rngSemilla(7);
+  ctx.fillStyle='#8f8a7c';ctx.fillRect(0,0,t,t);
+  const filas=4;
+  for(let f=0;f<filas;f++){
+    const y=f*t/filas,alto=t/filas,desfase=(f%2)*64;
+    for(let x=-1;x<3;x++){
+      const bx=x*128+desfase,v=118+Math.floor(r()*34);
+      ctx.fillStyle=`rgb(${v+14},${v+8},${v-8})`;
+      ctx.fillRect(bx+3,y+3,122,alto-6);
+      ctx.fillStyle='rgba(255,250,230,.10)';ctx.fillRect(bx+3,y+3,122,5);
+      ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(bx+3,y+alto-9,122,6);
+      // grietas
+      ctx.strokeStyle='rgba(30,28,22,.4)';ctx.lineWidth=1;
+      for(let g=0;g<3;g++){ctx.beginPath();let gx=bx+10+r()*108,gy=y+4;ctx.moveTo(gx,gy);
+        for(let s=0;s<4;s++){gx+=(r()-.5)*16;gy+=alto/4;ctx.lineTo(gx,gy);}ctx.stroke();}
+      // musgo y humedad abajo
+      for(let m=0;m<14;m++){ctx.fillStyle=`rgba(${52+r()*30},${86+r()*36},44,${.12+r()*.25})`;
+        ctx.beginPath();ctx.arc(bx+r()*128,y+alto-r()*16,2+r()*7,0,7);ctx.fill();}
+    }
+  }
+  ctx.strokeStyle='rgba(18,16,12,.85)';ctx.lineWidth=5;
+  for(let f=0;f<=filas;f++){ctx.beginPath();ctx.moveTo(0,f*t/filas);ctx.lineTo(t,f*t/filas);ctx.stroke();}
+  grano(ctx,t,r,2600,.16);
+});
+texPiedra.repeat.set(1.2,1.15);
+const texSuelo=texturaCanvas(256,(ctx,t)=>{
+  const r=rngSemilla(21);
+  ctx.fillStyle='#6e6a5e';ctx.fillRect(0,0,t,t);
+  for(let f=0;f<2;f++)for(let c=0;c<2;c++){
+    const v=96+Math.floor(r()*30);
+    ctx.fillStyle=`rgb(${v+10},${v+6},${v-8})`;
+    ctx.fillRect(c*128+4,f*128+4,120,120);
+    ctx.strokeStyle='rgba(24,22,18,.5)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(c*128+64,f*128+64,34+r()*10,0,7);ctx.stroke();
+    ctx.beginPath();ctx.arc(c*128+64,f*128+64,16,0,7);ctx.stroke();
+    for(let m=0;m<20;m++){ctx.fillStyle=`rgba(60,92,48,${.1+r()*.28})`;
+      ctx.beginPath();ctx.arc(c*128+r()*128,f*128+r()*128,2+r()*8,0,7);ctx.fill();}
+  }
+  ctx.strokeStyle='rgba(14,12,10,.9)';ctx.lineWidth=7;
+  ctx.strokeRect(0,0,t,t);ctx.beginPath();ctx.moveTo(128,0);ctx.lineTo(128,t);
+  ctx.moveTo(0,128);ctx.lineTo(t,128);ctx.stroke();
+  grano(ctx,t,r,3400,.18);
+});
+const texMadera=texturaCanvas(256,(ctx,t)=>{
+  const r=rngSemilla(33);
+  ctx.fillStyle='#6b4a2c';ctx.fillRect(0,0,t,t);
+  for(let x=0;x<t;x+=4){
+    const v=Math.sin(x*.24)*14+(r()-.5)*18;
+    ctx.fillStyle=`rgb(${107+v},${74+v*.7},${44+v*.4})`;ctx.fillRect(x,0,4,t);
+  }
+  for(let n=0;n<7;n++){const x=r()*t,y=r()*t;
+    ctx.strokeStyle='rgba(40,24,12,.65)';ctx.lineWidth=2;
+    ctx.beginPath();ctx.ellipse(x,y,5+r()*6,9+r()*10,0,0,7);ctx.stroke();}
+  grano(ctx,t,r,900,.12);
+});
+const texLava=texturaCanvas(256,(ctx,t)=>{
+  const r=rngSemilla(47);
+  ctx.fillStyle='#3d0d02';ctx.fillRect(0,0,t,t);
+  for(let i=0;i<130;i++){
+    const x=r()*t,y=r()*t,rad=8+r()*34;
+    const g=ctx.createRadialGradient(x,y,0,x,y,rad);
+    g.addColorStop(0,'rgba(255,214,90,.95)');g.addColorStop(.45,'rgba(255,110,26,.8)');g.addColorStop(1,'rgba(120,20,0,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,rad,0,7);ctx.fill();
+  }
+  for(let i=0;i<46;i++){ctx.fillStyle='rgba(26,10,6,.85)';
+    ctx.beginPath();ctx.ellipse(r()*t,r()*t,10+r()*30,6+r()*16,r()*3,0,7);ctx.fill();}
+});
+const texHiedra=texturaCanvas(128,(ctx,t)=>{
+  const r=rngSemilla(59);ctx.clearRect(0,0,t,t);
+  for(let i=0;i<260;i++){
+    const x=t/2+(r()-.5)*t*(1-Math.abs(r()-.5)),y=r()*t;
+    ctx.fillStyle=`rgba(${34+r()*40},${86+r()*60},${30+r()*26},${.55+r()*.45})`;
+    ctx.beginPath();ctx.ellipse(x,y,4+r()*7,3+r()*5,r()*3,0,7);ctx.fill();
+  }
+});
+const texLlama=texturaCanvas(64,(ctx,t)=>{
+  const g=ctx.createRadialGradient(t/2,t*.62,2,t/2,t*.55,t*.52);
+  g.addColorStop(0,'rgba(255,246,200,1)');g.addColorStop(.35,'rgba(255,180,60,.9)');
+  g.addColorStop(.7,'rgba(255,90,20,.45)');g.addColorStop(1,'rgba(255,60,0,0)');
+  ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(t/2,t*.52,t*.3,t*.48,0,0,7);ctx.fill();
+});
+const texTiza=texturaCanvas(128,(ctx,t)=>{
+  ctx.clearRect(0,0,t,t);ctx.strokeStyle='rgba(255,244,200,.95)';ctx.lineWidth=13;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(t/2,t*.86);ctx.lineTo(t/2,t*.2);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(t*.2,t*.48);ctx.lineTo(t/2,t*.14);ctx.lineTo(t*.8,t*.48);ctx.stroke();
+});
+
+// ---------- Sonido procedural (sin archivos) ----------
+const AudioJuego={
+  ctx:null,maestro:null,
+  iniciar(){
+    if(this.ctx)return;
+    try{
+      this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+      this.maestro=this.ctx.createGain();this.maestro.connect(this.ctx.destination);
+      this.aplicarVolumen();
+      // viento muy suave de fondo (casi silencio en reposo)
+      const dur=4,buf=this.ctx.createBuffer(1,this.ctx.sampleRate*dur,this.ctx.sampleRate);
+      const d=buf.getChannelData(0);let ultimo=0;
+      for(let i=0;i<d.length;i++){const blanco=Math.random()*2-1;ultimo=(ultimo+.02*blanco)/1.02;d[i]=ultimo*3.2;}
+      const fuente=this.ctx.createBufferSource();fuente.buffer=buf;fuente.loop=true;
+      const filtro=this.ctx.createBiquadFilter();filtro.type='lowpass';filtro.frequency.value=320;
+      const g=this.ctx.createGain();g.gain.value=.05;
+      fuente.connect(filtro);filtro.connect(g);g.connect(this.maestro);fuente.start();
+      const lfo=this.ctx.createOscillator();lfo.frequency.value=.07;
+      const lfoG=this.ctx.createGain();lfoG.gain.value=.025;
+      lfo.connect(lfoG);lfoG.connect(g.gain);lfo.start();
+    }catch(e){/* sin audio, el juego sigue */}
+  },
+  aplicarVolumen(){if(this.maestro)this.maestro.gain.value=ajustes.silencio?0:ajustes.volumen*.9;},
+  tono(freq,dur,tipo='sine',vol=.2,deslizaA=null,retraso=0){
+    if(!this.ctx||ajustes.silencio)return;
+    const t=this.ctx.currentTime+retraso,o=this.ctx.createOscillator(),g=this.ctx.createGain();
+    o.type=tipo;o.frequency.setValueAtTime(freq,t);
+    if(deslizaA)o.frequency.exponentialRampToValueAtTime(Math.max(20,deslizaA),t+dur);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.015);
+    g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(this.maestro);o.start(t);o.stop(t+dur+.05);
+  },
+  ruido(dur,vol=.2,freq=900,retraso=0){
+    if(!this.ctx||ajustes.silencio)return;
+    const t=this.ctx.currentTime+retraso,len=Math.floor(this.ctx.sampleRate*dur);
+    const buf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+    const f=this.ctx.createBufferSource();f.buffer=buf;
+    const filtro=this.ctx.createBiquadFilter();filtro.type='bandpass';filtro.frequency.value=freq;
+    const g=this.ctx.createGain();g.gain.value=vol;
+    f.connect(filtro);filtro.connect(g);g.connect(this.maestro);f.start(t);
+  },
+  paso(corriendo){this.ruido(.09,corriendo?.16:.09,corriendo?520:420);},
+  salto(){this.ruido(.14,.1,700);},
+  aterrizar(){this.ruido(.16,.2,300);this.tono(72,.14,'sine',.16,48);},
+  recoger(){this.tono(880,.16,'sine',.18);this.tono(1318,.24,'sine',.16,null,.09);},
+  runa(){[1046,1318,1568].forEach((f,i)=>this.tono(f,.3,'triangle',.15,null,i*.09));},
+  palanca(){this.ruido(.2,.22,500);this.tono(140,.3,'square',.07,90,.08);this.tono(660,.2,'sine',.12,null,.24);},
+  placa(){this.tono(196,.35,'triangle',.2,147);this.ruido(.3,.14,240);},
+  cristal(){[784,1175,1568,2093].forEach((f,i)=>this.tono(f,.5,'sine',.13,null,i*.11));},
+  puerta(){this.ruido(1.4,.26,180);this.tono(58,1.4,'sawtooth',.1,40);this.tono(523,.5,'triangle',.14,null,1.15);},
+  destello(){this.ruido(.35,.3,3200);this.tono(1568,.4,'sine',.14,392);},
+  dano(){this.tono(220,.3,'sawtooth',.2,110);this.ruido(.2,.2,600);},
+  pinchos(){this.ruido(.12,.24,2400);this.tono(1180,.1,'square',.06,700);},
+  gruñido(distancia){const v=clamp(1-distancia/30,0,1)*.3;if(v>.02)this.tono(68+Math.random()*26,.8,'sawtooth',v,44);},
+  latido(){this.tono(56,.16,'sine',.42,40);this.tono(52,.14,'sine',.3,38,.19);},
+  santuario(){[523,659,784].forEach((f,i)=>this.tono(f,.7,'sine',.11,null,i*.16));},
+  victoria(){[523,659,784,1046,1318].forEach((f,i)=>this.tono(f,.8,'triangle',.18,null,i*.2));},
+  marca(){this.ruido(.18,.12,1600);},
+};
+
+
+// ============================================================
+// Generación del laberinto (semilla fija: mismo mundo siempre)
+// ============================================================
+function generarLaberinto(tam,semilla){
+  const r=rngSemilla(semilla);
+  const rejilla=new Uint8Array(tam*tam).fill(1); // 1=muro 0=suelo
+  const idx=(x,z)=>z*tam+x;
+  // Recursive backtracker sobre casillas impares
+  const pila=[[1,1]];rejilla[idx(1,1)]=0;
+  const dirs=[[2,0],[-2,0],[0,2],[0,-2]];
+  while(pila.length){
+    const [cx,cz]=pila[pila.length-1];
+    const opciones=dirs.filter(([dx,dz])=>{
+      const nx=cx+dx,nz=cz+dz;
+      return nx>0&&nz>0&&nx<tam-1&&nz<tam-1&&rejilla[idx(nx,nz)]===1;
+    });
+    if(!opciones.length){pila.pop();continue;}
+    const [dx,dz]=opciones[Math.floor(r()*opciones.length)];
+    rejilla[idx(cx+dx/2,cz+dz/2)]=0;
+    rejilla[idx(cx+dx,cz+dz)]=0;
+    pila.push([cx+dx,cz+dz]);
+  }
+  // Abrir bucles: un laberinto perfecto frustra; con atajos se puede huir
+  let bucles=Math.floor(tam*tam*.028);
+  while(bucles>0){
+    const x=1+Math.floor(r()*(tam-2)),z=1+Math.floor(r()*(tam-2));
+    if(rejilla[idx(x,z)]!==1)continue;
+    const h=rejilla[idx(x-1,z)]===0&&rejilla[idx(x+1,z)]===0;
+    const v=rejilla[idx(x,z-1)]===0&&rejilla[idx(x,z+1)]===0;
+    if(h!==v){rejilla[idx(x,z)]=0;bucles--;}
+  }
+  // Salas abiertas repartidas (respiros, santuarios, combates con espacio)
+  const salas=[];
+  const numSalas=3+Math.floor(tam/12);
+  for(let i=0;i<numSalas;i++){
+    const w=3+Math.floor(r()*3)*2,h=3+Math.floor(r()*3)*2;
+    const x=2+Math.floor(r()*(tam-w-4)),z=2+Math.floor(r()*(tam-h-4));
+    for(let zz=z;zz<z+h;zz++)for(let xx=x;xx<x+w;xx++)rejilla[idx(xx,zz)]=0;
+    salas.push({x:x+w/2-.5,z:z+h/2-.5,w,h});
+  }
+  return {rejilla,salas,r};
+}
+function distanciasBFS(rejilla,tam,sx,sz){
+  const dist=new Int32Array(tam*tam).fill(-1),cola=[[sx,sz]];
+  dist[sz*tam+sx]=0;
+  while(cola.length){
+    const [x,z]=cola.shift(),d=dist[z*tam+x];
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,nz=z+dz;
+      if(nx<0||nz<0||nx>=tam||nz>=tam)continue;
+      if(rejilla[nz*tam+nx]!==0||dist[nz*tam+nx]>=0)continue;
+      dist[nz*tam+nx]=d+1;cola.push([nx,nz]);
+    }
+  }
+  return dist;
+}
+function caminoBFS(rejilla,tam,sx,sz,tx,tz){
+  if(sx===tx&&sz===tz)return[[sx,sz]];
+  const padre=new Int32Array(tam*tam).fill(-2),cola=[[sx,sz]];
+  padre[sz*tam+sx]=-1;
+  while(cola.length){
+    const [x,z]=cola.shift();
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,nz=z+dz;
+      if(nx<0||nz<0||nx>=tam||nz>=tam)continue;
+      if(rejilla[nz*tam+nx]!==0||padre[nz*tam+nx]!==-2)continue;
+      padre[nz*tam+nx]=z*tam+x;
+      if(nx===tx&&nz===tz){
+        const camino=[];let actual=nz*tam+nx;
+        while(actual>=0){camino.push([actual%tam,Math.floor(actual/tam)]);actual=padre[actual];}
+        return camino.reverse();
+      }
+      cola.push([nx,nz]);
+    }
+  }
+  return null;
+}
+
+// ============================================================
+// Estado del juego
+// ============================================================
+const juego={
+  estado:'menu',           // menu | jugando | pausa | mapa | fin
+  sector:0,tiempo:0,muertes:0,runas:0,runasSector:0,
+  jugador:{x:0,y:0,z:0,vy:0,yaw:0,pitch:0,salud:3,resistencia:1,agachado:false,
+           enSuelo:true,invulnerable:0,antorcha:true,destelloCd:0,checkpoint:null},
+  mundo:null,              // datos del sector cargado
+  teclas:{},interaccion:null,avisoHasta:0,guardadoEn:0,
+  explorado:null,marcas:[],
+};
+const mundoACasilla=(v,tam)=>Math.floor(v/CELDA+tam/2);
+const casillaAMundo=(c,tam)=>(c-tam/2+.5)*CELDA;
+
+// ---------- Materiales compartidos ----------
+const MAT={
+  pared:new THREE.MeshStandardMaterial({map:texPiedra,roughness:.94,metalness:0}),
+  capitel:new THREE.MeshStandardMaterial({map:texPiedra,color:0x9a9484,roughness:.95}),
+  suelo:new THREE.MeshStandardMaterial({map:texSuelo,roughness:.96}),
+  madera:new THREE.MeshStandardMaterial({map:texMadera,roughness:.85}),
+  maderaOscura:new THREE.MeshStandardMaterial({map:texMadera,color:0x8a6a4a,roughness:.9}),
+  hierro:new THREE.MeshStandardMaterial({color:0x3c4048,roughness:.45,metalness:.85}),
+  bronce:new THREE.MeshStandardMaterial({color:0xc8922e,roughness:.32,metalness:.95,emissive:0x3a2404}),
+  oro:new THREE.MeshStandardMaterial({color:0xffc83e,roughness:.25,metalness:.9,emissive:0x664d08}),
+  piedraOscura:new THREE.MeshStandardMaterial({map:texPiedra,color:0x6e6a62,roughness:.97}),
+  hiedra:new THREE.MeshStandardMaterial({map:texHiedra,transparent:true,alphaTest:.25,roughness:1,side:THREE.DoubleSide}),
+  lava:new THREE.MeshBasicMaterial({map:texLava}),
+  cristal:new THREE.MeshStandardMaterial({color:0x7fd4ff,roughness:.15,metalness:.1,emissive:0x1c5f8a,transparent:true,opacity:.92}),
+  cristalEncendido:new THREE.MeshStandardMaterial({color:0xbdf0ff,roughness:.1,emissive:0x4fc4ff,emissiveIntensity:2.2,transparent:true,opacity:.96}),
+  pocion:new THREE.MeshStandardMaterial({color:0xff4a5e,roughness:.2,emissive:0x7a0f1e,transparent:true,opacity:.92}),
+  tiza:new THREE.MeshBasicMaterial({map:texTiza,transparent:true,depthWrite:false}),
+};
+const GEO={
+  muro:new THREE.BoxGeometry(CELDA,ALTO_MURO,CELDA),
+  capitel:new THREE.BoxGeometry(CELDA+.5,.55,CELDA+.5),
+  columna:new THREE.CylinderGeometry(.42,.52,ALTO_MURO,10),
+  baseColumna:new THREE.BoxGeometry(1.25,.7,1.25),
+  escombro:new THREE.DodecahedronGeometry(.32,0),
+  hiedra:new THREE.PlaneGeometry(2.6,3.6),
+  antorchaPalo:new THREE.CylinderGeometry(.045,.06,.85,7),
+  caja:new THREE.BoxGeometry(1.15,1.15,1.15),
+  barril:new THREE.CylinderGeometry(.44,.44,1.15,12),
+};
+
+// ============================================================
+// Construcción visual de un sector
+// ============================================================
+function construirSector(numSector,datosGuardados){
+  const cfg=SECTORES[numSector],tam=cfg.tam;
+  if(juego.mundo){escena.remove(juego.mundo.grupo);
+    juego.mundo.grupo.traverse(o=>{if(o.geometry&&!Object.values(GEO).includes(o.geometry))o.geometry.dispose();});}
+  const {rejilla,salas,r}=generarLaberinto(tam,cfg.semilla);
+  const idx=(x,z)=>z*tam+x;
+  const medio=Math.floor(tam/2);
+  // Zona de entrada (sur) y puerta (norte): salas talladas
+  const talla=(cx,cz,w,h)=>{for(let z=cz-Math.floor(h/2);z<=cz+Math.floor(h/2);z++)
+    for(let x=cx-Math.floor(w/2);x<=cx+Math.floor(w/2);x++)
+      if(x>0&&z>0&&x<tam-1&&z<tam-1)rejilla[idx(x,z)]=0;};
+  talla(medio,tam-4,5,5);            // entrada
+  talla(medio,3,5,5);                // antecámara de la puerta
+  const entrada={cx:medio,cz:tam-4};
+  const puertaCasilla={cx:medio,cz:2};
+  // Foso de parkour (sectores III y V): sala alargada este-oeste
+  let foso=null;
+  if(cfg.parkour){
+    const fz=Math.floor(tam*.42),fx0=4,fx1=tam-5;
+    for(let z=fz-2;z<=fz+2;z++)for(let x=fx0;x<=fx1;x++)rejilla[idx(x,z)]=0;
+    foso={x0:fx0,x1:fx1,z0:fz-1,z1:fz+1,zc:fz};
+  }
+  // Garantizar conexión entrada <-> puerta tallando un pasillo si hiciera falta
+  const conectar=(ax,az,bx,bz)=>{
+    let x=ax,z=az,guardia=0;
+    while((x!==bx||z!==bz)&&guardia++<tam*4){
+      if(x>0&&z>0&&x<tam-1&&z<tam-1)rejilla[idx(x,z)]=0;
+      if(x!==bx&&r()<.6)x+=Math.sign(bx-x);else if(z!==bz)z+=Math.sign(bz-z);else x+=Math.sign(bx-x);
+    }
+    rejilla[idx(bx,bz)]=0;
+  };
+  let dist=distanciasBFS(rejilla,tam,entrada.cx,entrada.cz);
+  if(dist[idx(puertaCasilla.cx,puertaCasilla.cz)]<0){
+    conectar(entrada.cx,entrada.cz,puertaCasilla.cx,puertaCasilla.cz);
+    dist=distanciasBFS(rejilla,tam,entrada.cx,entrada.cz);
+  }
+  if(foso&&dist[idx(foso.x0+1,foso.zc)]<0){
+    conectar(entrada.cx,entrada.cz,foso.x0+1,foso.zc);
+    dist=distanciasBFS(rejilla,tam,entrada.cx,entrada.cz);
+  }
+  // Candidatos alejados y repartidos para objetivos
+  const candidatos=[];
+  for(let z=1;z<tam-1;z++)for(let x=1;x<tam-1;x++){
+    if(rejilla[idx(x,z)]!==0)continue;
+    const d=dist[idx(x,z)];if(d<tam*.55)continue;
+    if(foso&&z>=foso.z0-1&&z<=foso.z1+1)continue;
+    if(Math.abs(x-puertaCasilla.cx)<=3&&z<=6)continue;
+    candidatos.push({x,z,d});
+  }
+  candidatos.sort((a,b)=>b.d-a.d);
+  const elegidos=[];
+  const elegir=(minSep)=>{
+    for(const c of candidatos){
+      if(elegidos.some(e=>Math.hypot(e.x-c.x,e.z-c.z)<minSep))continue;
+      elegidos.push(c);return c;
+    }
+    const c=candidatos[elegidos.length%candidatos.length];elegidos.push(c);return c;
+  };
+
+  const grupo=new THREE.Group();escena.add(grupo);
+  escena.background=new THREE.Color(cfg.cielo);
+  escena.fog=new THREE.Fog(cfg.niebla,17,108);
+  luzAmbiente.color.set(cfg.ambiente);luzAmbiente.intensity=1.05;
+  luna.color.set(cfg.luna);
+  MAT.pared.color.set(cfg.tintePared);
+  MAT.suelo.color.set(cfg.suelo);
+
+  // Suelo por casillas instanciadas (con hueco real sobre el foso)
+  texSuelo.repeat.set(1,1);
+  const casillasSuelo=[];
+  for(let z=0;z<tam;z++)for(let x=0;x<tam;x++){
+    if(rejilla[idx(x,z)]!==0)continue;
+    if(foso&&x>foso.x0&&x<foso.x1&&z>=foso.z0&&z<=foso.z1)continue;
+    casillasSuelo.push([x,z]);
+  }
+  const suelo=new THREE.InstancedMesh(new THREE.PlaneGeometry(CELDA,CELDA),MAT.suelo,casillasSuelo.length);
+  {
+    const m4=new THREE.Matrix4(),q=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+    casillasSuelo.forEach(([x,z],i)=>{
+      m4.compose(new THREE.Vector3(casillaAMundo(x,tam),0,casillaAMundo(z,tam)),q,new THREE.Vector3(1,1,1));
+      suelo.setMatrixAt(i,m4);
+    });
+  }
+  suelo.receiveShadow=true;grupo.add(suelo);
+  // Foso de lava
+  const plataformas=[];
+  if(foso){
+    const ancho=(foso.x1-foso.x0-1)*CELDA,prof=(foso.z1-foso.z0+1)*CELDA;
+    texLava.repeat.set(ancho/4,prof/4);
+    const lava=new THREE.Mesh(new THREE.PlaneGeometry(ancho,prof),
+      new THREE.MeshBasicMaterial({map:texLava.clone()}));
+    lava.material.map.repeat.set(ancho/4,prof/4);lava.material.map.needsUpdate=true;
+    lava.rotation.x=-Math.PI/2;
+    lava.position.set(casillaAMundo((foso.x0+foso.x1)/2,tam),-1.55,casillaAMundo(foso.zc,tam));
+    grupo.add(lava);
+    // Paredes del foso
+    const paredFoso=new THREE.Mesh(new THREE.BoxGeometry(ancho,1.7,.4),MAT.piedraOscura);
+    for(const lado of[-1,1]){
+      const p=paredFoso.clone();
+      p.position.set(lava.position.x,-.8,casillaAMundo(foso.zc,tam)+lado*(prof/2-.2));
+      grupo.add(p);
+      const extremo=new THREE.Mesh(new THREE.BoxGeometry(.4,1.7,prof),MAT.piedraOscura);
+      extremo.position.set(lava.position.x+lado*(ancho/2-.2),-.8,casillaAMundo(foso.zc,tam));
+      grupo.add(extremo);
+    }
+    const resplandor=new THREE.PointLight(0xff6a1a,60,55,1.6);
+    resplandor.position.set(lava.position.x,3.2,casillaAMundo(foso.zc,tam));
+    grupo.add(resplandor);
+  }
+
+  // Muros instanciados (solo los que tocan suelo: el resto no se ve)
+  const muros=[];
+  for(let z=0;z<tam;z++)for(let x=0;x<tam;x++){
+    if(rejilla[idx(x,z)]!==1)continue;
+    const tocaSuelo=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dz])=>{
+      const nx=x+dx,nz=z+dz;
+      return nx>=0&&nz>=0&&nx<tam&&nz<tam&&rejilla[idx(nx,nz)]===0;});
+    if(tocaSuelo)muros.push([x,z]);
+  }
+  const mallasMuro=new THREE.InstancedMesh(GEO.muro,MAT.pared,muros.length);
+  const capiteles=new THREE.InstancedMesh(GEO.capitel,MAT.capitel,muros.length);
+  const matriz=new THREE.Matrix4(),cuat=new THREE.Quaternion(),esc=new THREE.Vector3(1,1,1),pos=new THREE.Vector3();
+  muros.forEach(([x,z],i)=>{
+    pos.set(casillaAMundo(x,tam),ALTO_MURO/2,casillaAMundo(z,tam));
+    matriz.compose(pos,cuat,esc);mallasMuro.setMatrixAt(i,matriz);
+    pos.y=ALTO_MURO+.27;matriz.compose(pos,cuat,esc);capiteles.setMatrixAt(i,matriz);
+  });
+  mallasMuro.castShadow=true;mallasMuro.receiveShadow=true;
+  capiteles.castShadow=true;
+  grupo.add(mallasMuro,capiteles);
+
+  // Columnas en cruces, escombros, hiedra, cajas y barriles (atrezo instanciado)
+  const cruces=[],escombros=[],hiedras=[],cajas=[],barriles=[];
+  for(let z=1;z<tam-1;z++)for(let x=1;x<tam-1;x++){
+    if(rejilla[idx(x,z)]!==0)continue;
+    const vecinos=[[1,0],[-1,0],[0,1],[0,-1]].filter(([dx,dz])=>rejilla[idx(x+dx,z+dz)]===0).length;
+    if(vecinos>=3&&r()<.2&&Math.hypot(x-medio,z-(tam-4))>4&&Math.hypot(x-medio,z-3)>4)cruces.push([x,z]);
+    if(r()<.055)escombros.push([x,z]);
+    if(r()<.028)cajas.push([x,z]);
+    if(r()<.02)barriles.push([x,z]);
+  }
+  for(const [x,z] of muros){
+    if(r()>.16)continue;
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,nz=z+dz;
+      if(nx>=0&&nz>=0&&nx<tam&&nz<tam&&rejilla[idx(nx,nz)]===0){
+        hiedras.push({x:casillaAMundo(x,tam)+dx*(CELDA/2+.06),
+                      z:casillaAMundo(z,tam)+dz*(CELDA/2+.06),
+                      rot:Math.atan2(dx,dz)});
+        break;
+      }
+    }
+  }
+  const instanciar=(geo,mat,lista,colocar)=>{
+    if(!lista.length)return null;
+    const m=new THREE.InstancedMesh(geo,mat,lista.length);
+    lista.forEach((item,i)=>colocar(item,i,m));
+    m.castShadow=true;m.receiveShadow=true;grupo.add(m);return m;
+  };
+  const euler=new THREE.Euler();
+  instanciar(GEO.columna,MAT.piedraOscura,cruces,([x,z],i,m)=>{
+    // columna pegada a una esquina de la casilla para no bloquear el paso
+    pos.set(casillaAMundo(x,tam)+1.55,ALTO_MURO/2,casillaAMundo(z,tam)+1.55);
+    matriz.compose(pos,cuat,esc);m.setMatrixAt(i,matriz);
+  });
+  instanciar(GEO.baseColumna,MAT.piedraOscura,cruces,([x,z],i,m)=>{
+    pos.set(casillaAMundo(x,tam)+1.55,.35,casillaAMundo(z,tam)+1.55);
+    matriz.compose(pos,cuat,esc);m.setMatrixAt(i,matriz);
+  });
+  instanciar(GEO.escombro,MAT.piedraOscura,escombros,([x,z],i,m)=>{
+    const s=.6+r()*1.5;
+    pos.set(casillaAMundo(x,tam)+(r()-.5)*2.6,.16*s,casillaAMundo(z,tam)+(r()-.5)*2.6);
+    cuat.setFromEuler(euler.set(r()*3,r()*3,r()*3));
+    matriz.compose(pos,cuat,new THREE.Vector3(s,s*.7,s));m.setMatrixAt(i,matriz);
+    cuat.identity();
+  });
+  instanciar(GEO.hiedra,MAT.hiedra,hiedras,(h,i,m)=>{
+    pos.set(h.x,2.5,h.z);cuat.setFromEuler(euler.set(0,h.rot,0));
+    matriz.compose(pos,cuat,esc);m.setMatrixAt(i,matriz);cuat.identity();
+  });
+  instanciar(GEO.caja,MAT.madera,cajas,([x,z],i,m)=>{
+    pos.set(casillaAMundo(x,tam)+1.3,.58,casillaAMundo(z,tam)-1.3);
+    cuat.setFromEuler(euler.set(0,r()*.8,0));
+    matriz.compose(pos,cuat,esc);m.setMatrixAt(i,matriz);cuat.identity();
+    plataformas.push({x:pos.x,z:pos.z,w:1.15,d:1.15,top:1.15});
+  });
+  instanciar(GEO.barril,MAT.maderaOscura,barriles,([x,z],i,m)=>{
+    pos.set(casillaAMundo(x,tam)-1.35,.58,casillaAMundo(z,tam)+1.35);
+    matriz.compose(pos,cuat,esc);m.setMatrixAt(i,matriz);
+    plataformas.push({x:pos.x,z:pos.z,w:.9,d:.9,top:1.15});
+  });
+
+  // Antorchas de pared con llama (sprites) repartidas por los pasillos
+  const antorchas=[];
+  for(const [x,z] of muros){
+    if(antorchas.length>=70)break;
+    if(((x*31+z*17+numSector*13)%19)!==0)continue;
+    for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nx=x+dx,nz=z+dz;
+      if(nx>=0&&nz>=0&&nx<tam&&nz<tam&&rejilla[idx(nx,nz)]===0){
+        antorchas.push({x:casillaAMundo(x,tam)+dx*(CELDA/2+.28),
+                        z:casillaAMundo(z,tam)+dz*(CELDA/2+.28),dx,dz,fase:r()*9});
+        break;
+      }
+    }
+  }
+  instanciar(GEO.antorchaPalo,MAT.maderaOscura,antorchas,(a,i,m)=>{
+    pos.set(a.x,2.45,a.z);
+    cuat.setFromEuler(euler.set(a.dz*.5,0,-a.dx*.5));
+    matriz.compose(pos,cuat,esc);m.setMatrixAt(i,matriz);cuat.identity();
+  });
+  const matLlama=new THREE.SpriteMaterial({map:texLlama,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending});
+  for(const a of antorchas){
+    const llama=new THREE.Sprite(matLlama);
+    llama.scale.set(.85,1.25,1);
+    llama.position.set(a.x+a.dx*.16,3.05,a.z+a.dz*.16);
+    grupo.add(llama);a.llama=llama;
+  }
+
+  juego.mundo={cfg,tam,rejilla,grupo,entrada,puertaCasilla,foso,plataformas,
+    antorchas,interactuables:[],monstruos:[],trampas:[],salas,
+    puerta:null,hechos:new Set((datosGuardados&&datosGuardados.hechos)||[]),
+    puente:null};
+  crearInteractuables(elegir,r);
+  crearTrampas(r);
+  crearMonstruos(r);
+  // Marcas de tiza guardadas de este sector
+  juego.marcas=((datosGuardados&&datosGuardados.marcas)||[]).slice();
+  for(const marca of juego.marcas)dibujarMarca(marca);
+  juego.explorado=new Uint8Array(tam*tam);
+  if(datosGuardados&&datosGuardados.explorado){
+    const datos=datosGuardados.explorado;
+    for(let i=0;i<Math.min(datos.length,tam*tam);i++)juego.explorado[i]=datos[i]==='1'?1:0;
+  }
+  return juego.mundo;
+}
+
+
+// ============================================================
+// Interactuables: puerta, llaves, palancas, placas, cristales…
+// ============================================================
+function pedestal(grupo,x,z,alto=1.05){
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(.55,.75,alto,8),MAT.piedraOscura);
+  base.position.set(x,alto/2,z);base.castShadow=true;base.receiveShadow=true;grupo.add(base);
+  const tapa=new THREE.Mesh(new THREE.CylinderGeometry(.62,.62,.12,8),MAT.capitel);
+  tapa.position.set(x,alto+.06,z);tapa.castShadow=true;grupo.add(tapa);
+  return alto+.12;
+}
+function haloLuz(grupo,x,y,z,color,escala=2.2){
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:texLlama,color,transparent:true,
+    opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending}));
+  s.scale.set(escala,escala,1);s.position.set(x,y,z);grupo.add(s);return s;
+}
+let contadorId=0;
+function registrar(tipo,x,z,objeto,extra={}){
+  const it=Object.assign({id:tipo+'-'+(contadorId++),tipo,x,z,objeto,
+    hecho:juego.mundo.hechos.has(tipo+'-'+(contadorId-1)),fase:Math.random()*9},extra);
+  juego.mundo.interactuables.push(it);return it;
+}
+function crearInteractuables(elegir,r){
+  const m=juego.mundo,tam=m.tam,cfg=m.cfg,grupo=m.grupo;
+  contadorId=0;
+  // ---- Puerta del sector (norte) ----
+  const px=casillaAMundo(m.puertaCasilla.cx,tam),pz=casillaAMundo(m.puertaCasilla.cz,tam);
+  const puerta=new THREE.Group();puerta.position.set(px,0,pz-CELDA/2+.4);
+  const marcoMat=MAT.piedraOscura;
+  for(const lado of[-1,1]){
+    const pilar=new THREE.Mesh(new THREE.BoxGeometry(.9,6.4,1.1),marcoMat);
+    pilar.position.set(lado*2.1,3.2,0);pilar.castShadow=true;puerta.add(pilar);
+    const cap=new THREE.Mesh(new THREE.BoxGeometry(1.25,.6,1.4),MAT.capitel);
+    cap.position.set(lado*2.1,6.55,0);puerta.add(cap);
+    const gema=new THREE.Mesh(new THREE.OctahedronGeometry(.3),MAT.cristal);
+    gema.position.set(lado*2.1,5.2,.62);puerta.add(gema);
+  }
+  const dintel=new THREE.Mesh(new THREE.BoxGeometry(5.6,1,1.25),marcoMat);
+  dintel.position.y=6.1;dintel.castShadow=true;puerta.add(dintel);
+  const hoja=new THREE.Group();
+  for(const lado of[-1,1]){
+    const mitad=new THREE.Mesh(new THREE.BoxGeometry(1.72,5.4,.32),MAT.maderaOscura);
+    mitad.position.set(lado*.87,2.7,0);mitad.castShadow=true;hoja.add(mitad);
+    for(let f=0;f<3;f++){
+      const banda=new THREE.Mesh(new THREE.BoxGeometry(1.76,.3,.4),MAT.hierro);
+      banda.position.set(lado*.87,.9+f*1.9,0);hoja.add(banda);
+    }
+    const aro=new THREE.Mesh(new THREE.TorusGeometry(.34,.06,8,20),MAT.bronce);
+    aro.position.set(lado*.42,2.6,.3);hoja.add(aro);
+  }
+  puerta.add(hoja);
+  // Portal luminoso tras la puerta (visible al abrirse / en el sector final)
+  const portal=new THREE.Mesh(new THREE.PlaneGeometry(3.4,5.4),
+    new THREE.MeshBasicMaterial({color:0xffe9a8,transparent:true,opacity:0,side:THREE.DoubleSide}));
+  portal.position.set(0,2.7,-.7);puerta.add(portal);
+  grupo.add(puerta);
+  m.puerta={grupo:puerta,hoja,portal,x:px,z:pz-CELDA/2+.4,abierta:false,apertura:0};
+  registrar('puerta',px,pz,puerta);
+
+  // ---- Santuarios (entrada + uno en una sala lejana) ----
+  const crearSantuario=(cx,cz)=>{
+    const x=casillaAMundo(cx,tam),z=casillaAMundo(cz,tam);
+    const g=new THREE.Group();g.position.set(x,0,z);
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(1.5,1.8,.35,10),MAT.capitel);
+    base.position.y=.18;base.receiveShadow=true;g.add(base);
+    const cristal=new THREE.Mesh(new THREE.OctahedronGeometry(.55),MAT.oro);
+    cristal.position.y=1.9;cristal.scale.y=1.7;g.add(cristal);
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+.4;
+      const pilar=new THREE.Mesh(new THREE.CylinderGeometry(.14,.2,2.6,7),MAT.piedraOscura);
+      pilar.position.set(Math.cos(a)*1.35,1.3,Math.sin(a)*1.35);pilar.castShadow=true;g.add(pilar);
+    }
+    haloLuz(g,0,1.9,0,0xffc860,2.5).material.opacity=.34;
+    grupo.add(g);
+    return registrar('santuario',x,z,g,{cristal});
+  };
+  crearSantuario(m.entrada.cx-2,m.entrada.cz-1);
+  if(m.salas.length){
+    const sala=m.salas.reduce((a,b)=>(a.z<b.z?a:b));
+    crearSantuario(Math.round(sala.x),Math.round(sala.z));
+  }
+
+  // ---- Objetivos del sector ----
+  const req=cfg.requisito;
+  const crearLlave=(cx,cz,extra={})=>{
+    const x=extra.x!==undefined?extra.x:casillaAMundo(cx,tam);
+    const z=extra.z!==undefined?extra.z:casillaAMundo(cz,tam);
+    const yBase=extra.y!==undefined?extra.y:pedestal(grupo,x,z);
+    const g=new THREE.Group();g.position.set(x,yBase+.55,z);
+    const aro=new THREE.Mesh(new THREE.TorusGeometry(.3,.075,10,24),MAT.oro);g.add(aro);
+    const vastago=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.95,8),MAT.oro);
+    vastago.position.y=-.72;g.add(vastago);
+    for(const [dy,dx] of [[-1.02,.17],[-.78,.14]]){
+      const diente=new THREE.Mesh(new THREE.BoxGeometry(dx*2,.11,.11),MAT.oro);
+      diente.position.set(dx,dy,0);g.add(diente);
+    }
+    haloLuz(g,0,-.3,0,0xffd968,2);
+    grupo.add(g);
+    const it=registrar('llave',x,z,g,extra);
+    if(it.hecho)g.visible=false;
+    return it;
+  };
+  const crearPalanca=(cx,cz,extra={})=>{
+    const x=extra.x!==undefined?extra.x:casillaAMundo(cx,tam);
+    const z=extra.z!==undefined?extra.z:casillaAMundo(cz,tam);
+    const yBase=extra.y!==undefined?extra.y:pedestal(grupo,x,z,.8);
+    const g=new THREE.Group();g.position.set(x,yBase,z);
+    const caja=new THREE.Mesh(new THREE.BoxGeometry(.7,.5,.7),MAT.hierro);
+    caja.position.y=.25;caja.castShadow=true;g.add(caja);
+    const brazo=new THREE.Group();brazo.position.y=.5;
+    const palo=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.25,8),MAT.maderaOscura);
+    palo.position.y=.6;brazo.add(palo);
+    const bola=new THREE.Mesh(new THREE.SphereGeometry(.19,14,12),
+      new THREE.MeshStandardMaterial({color:0xd8342a,roughness:.35,emissive:0x4a0803}));
+    bola.position.y=1.28;brazo.add(bola);
+    brazo.rotation.z=.65;g.add(brazo);
+    haloLuz(g,0,1.1,0,0xff8a50,1.7);
+    grupo.add(g);
+    const it=registrar('palanca',x,z,g,Object.assign({brazo},extra));
+    if(it.hecho)brazo.rotation.z=-.65;
+    return it;
+  };
+  const crearPlaca=(cx,cz)=>{
+    const x=casillaAMundo(cx,tam),z=casillaAMundo(cz,tam);
+    const g=new THREE.Group();g.position.set(x,0,z);
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.4,.16,18),MAT.hierro);
+    base.position.y=.08;base.receiveShadow=true;g.add(base);
+    const disco=new THREE.Mesh(new THREE.CylinderGeometry(1.02,1.02,.14,18),
+      new THREE.MeshStandardMaterial({color:0x8a6a30,roughness:.4,metalness:.8,emissive:0x2a1c04}));
+    disco.position.y=.2;g.add(disco);
+    const runa=new THREE.Mesh(new THREE.TorusGeometry(.55,.05,8,28),MAT.bronce);
+    runa.rotation.x=Math.PI/2;runa.position.y=.29;g.add(runa);
+    grupo.add(g);
+    const it=registrar('placa',x,z,g,{disco});
+    if(it.hecho){disco.position.y=.12;disco.material=MAT.oro;}
+    return it;
+  };
+  const crearCristal=(cx,cz)=>{
+    const x=casillaAMundo(cx,tam),z=casillaAMundo(cz,tam);
+    const yBase=pedestal(grupo,x,z,1.2);
+    const g=new THREE.Group();g.position.set(x,yBase+.85,z);
+    const cristal=new THREE.Mesh(new THREE.OctahedronGeometry(.5),MAT.cristal);
+    cristal.scale.y=2;cristal.castShadow=true;g.add(cristal);
+    const halo=haloLuz(g,0,0,0,0x4fc4ff,2.4);halo.material.opacity=.25;
+    grupo.add(g);
+    const it=registrar('cristal',x,z,g,{cristal,halo});
+    if(it.hecho){cristal.material=MAT.cristalEncendido;halo.material.opacity=.65;}
+    return it;
+  };
+
+  // Parkour primero: la palanca/llave del foso va en la plataforma final
+  if(m.foso)crearParkour(crearPalanca,r);
+  for(let i=0;i<(req.llave||0);i++){const c=elegir(9);crearLlave(c.x,c.z);}
+  if(!m.foso)for(let i=0;i<(req.palanca||0);i++){const c=elegir(9);crearPalanca(c.x,c.z);}
+  for(let i=0;i<(req.placa||0);i++){const c=elegir(10);crearPlaca(c.x,c.z);}
+  for(let i=0;i<(req.cristal||0);i++){const c=elegir(9);crearCristal(c.x,c.z);}
+
+  // ---- Runas opcionales y pociones ----
+  const numRunas=3+Math.floor(tam/10);
+  for(let i=0;i<numRunas;i++){
+    const c=elegir(6);
+    const x=casillaAMundo(c.x,tam),z=casillaAMundo(c.z,tam);
+    const g=new THREE.Group();g.position.set(x,1.15,z);
+    const runa=new THREE.Mesh(new THREE.OctahedronGeometry(.34),MAT.oro);
+    runa.scale.y=1.8;g.add(runa);
+    haloLuz(g,0,0,0,0xffd968,1.6);
+    grupo.add(g);
+    const it=registrar('runa',x,z,g);
+    if(it.hecho)g.visible=false;
+  }
+  for(let i=0;i<2;i++){
+    const c=elegir(7);
+    const x=casillaAMundo(c.x,tam),z=casillaAMundo(c.z,tam);
+    const yBase=pedestal(grupo,x,z,.7);
+    const g=new THREE.Group();g.position.set(x,yBase+.32,z);
+    const frasco=new THREE.Mesh(new THREE.SphereGeometry(.3,16,12),MAT.pocion);
+    frasco.scale.y=1.15;g.add(frasco);
+    const cuello=new THREE.Mesh(new THREE.CylinderGeometry(.1,.14,.34,10),MAT.pocion);
+    cuello.position.y=.42;g.add(cuello);
+    const corcho=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.16,10),MAT.madera);
+    corcho.position.y=.64;g.add(corcho);
+    haloLuz(g,0,0,0,0xff5a6e,1.5);
+    grupo.add(g);
+    const it=registrar('pocion',x,z,g);
+    if(it.hecho)g.visible=false;
+  }
+
+  // ---- Carteles tutoriales junto a la entrada (sector I) ----
+  if(juego.sector===0){
+    const carteles=[
+      {dx:-2,dz:-1,texto:'📜 «WASD y ratón para moverte. Shift corre, Espacio salta, C te agacha.»'},
+      {dx:2,dz:-1,texto:'📜 «E interactúa. Clic suelta un destello que aturde a los que patrullan.»'},
+      {dx:-2,dz:1,texto:'📜 «Q deja una marca de tiza. F apaga tu antorcha para esconderte.»'},
+      {dx:2,dz:1,texto:'📜 «La puerta está al norte. El santuario dorado te cura y te guarda.»'},
+    ];
+    for(const cartel of carteles){
+      const cx=m.entrada.cx+cartel.dx,cz=m.entrada.cz+cartel.dz;
+      const x=casillaAMundo(cx,tam),z=casillaAMundo(cz,tam);
+      const g=new THREE.Group();g.position.set(x,0,z);
+      g.rotation.y=Math.atan2(casillaAMundo(m.entrada.cx,tam)-x,casillaAMundo(m.entrada.cz,tam)-z);
+      const poste=new THREE.Mesh(new THREE.CylinderGeometry(.07,.09,1.7,7),MAT.maderaOscura);
+      poste.position.y=.85;g.add(poste);
+      const tabla=new THREE.Mesh(new THREE.BoxGeometry(1.5,.95,.09),MAT.madera);
+      tabla.position.y=1.65;tabla.castShadow=true;g.add(tabla);
+      grupo.add(g);
+      registrar('cartel',x,z,g,{texto:cartel.texto});
+    }
+  }
+}
+
+// Plataformas sobre el foso + palanca al final + puente de vuelta
+function crearParkour(crearPalanca,r){
+  const m=juego.mundo,tam=m.tam,foso=m.foso,grupo=m.grupo;
+  const xIni=casillaAMundo(foso.x0+1,tam),xFin=casillaAMundo(foso.x1-1,tam);
+  const zCentro=casillaAMundo(foso.zc,tam);
+  const numPlat=7;
+  for(let i=0;i<numPlat;i++){
+    const t=i/(numPlat-1);
+    const x=lerp(xIni+7,xFin-7,t);
+    const z=zCentro+Math.sin(t*Math.PI*2.2)*CELDA*.95;
+    const top=1+Math.sin(t*Math.PI)*1.15+(i%2)*.35;
+    const plat=new THREE.Mesh(new THREE.BoxGeometry(2.5,.5,2.5),MAT.capitel);
+    plat.position.set(x,top-.25,z);plat.castShadow=true;plat.receiveShadow=true;grupo.add(plat);
+    const borde=new THREE.Mesh(new THREE.BoxGeometry(2.7,.16,2.7),MAT.bronce);
+    borde.position.set(x,top-.08,z);grupo.add(borde);
+    const pilar=new THREE.Mesh(new THREE.CylinderGeometry(.5,.8,top+2.6,8),MAT.piedraOscura);
+    pilar.position.set(x,(top-2.6)/2,z);grupo.add(pilar);
+    m.plataformas.push({x,z,w:2.5,d:2.5,top});
+  }
+  // Plataforma final con la palanca
+  const platFin=new THREE.Mesh(new THREE.BoxGeometry(4.4,.6,4.4),MAT.piedraOscura);
+  platFin.position.set(xFin,1.05,zCentro);platFin.castShadow=true;platFin.receiveShadow=true;grupo.add(platFin);
+  m.plataformas.push({x:xFin,z:zCentro,w:4.4,d:4.4,top:1.35});
+  crearPalanca(0,0,{x:xFin,z:zCentro,y:1.35});
+  // Puente de tablones que aparece al accionar la palanca (vuelta segura)
+  const puente=new THREE.Group();
+  const largo=xFin-xIni;
+  const tablones=new THREE.Mesh(new THREE.BoxGeometry(largo,.22,2.1),MAT.madera);
+  tablones.position.set((xIni+xFin)/2,1.24,zCentro);tablones.castShadow=true;puente.add(tablones);
+  for(const lado of[-1,1]){
+    const cuerda=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,largo,6),MAT.maderaOscura);
+    cuerda.rotation.z=Math.PI/2;
+    cuerda.position.set((xIni+xFin)/2,2.15,zCentro+lado*1.02);puente.add(cuerda);
+  }
+  puente.visible=false;grupo.add(puente);
+  m.puente={grupo:puente,x:(xIni+xFin)/2,z:zCentro,w:largo,d:2.1,top:1.35,activo:false};
+  // Si la palanca ya estaba accionada en la partida guardada, puente desplegado
+  const palanca=m.interactuables.find(i=>i.tipo==='palanca');
+  if(palanca&&palanca.hecho)activarPuente();
+}
+function activarPuente(){
+  const m=juego.mundo;
+  if(!m.puente||m.puente.activo)return;
+  m.puente.activo=true;m.puente.grupo.visible=true;
+  m.plataformas.push({x:m.puente.x,z:m.puente.z,w:m.puente.w,d:m.puente.d,top:m.puente.top});
+}
+
+// ============================================================
+// Trampas de pinchos
+// ============================================================
+function crearTrampas(r){
+  const m=juego.mundo,tam=m.tam;
+  const dist=distanciasBFS(m.rejilla,tam,m.entrada.cx,m.entrada.cz);
+  const candidatos=[];
+  for(let z=2;z<tam-2;z++)for(let x=2;x<tam-2;x++){
+    if(m.rejilla[z*tam+x]!==0||dist[z*tam+x]<tam*.4)continue;
+    if(m.foso&&z>=m.foso.z0-1&&z<=m.foso.z1+1)continue;
+    if(m.interactuables.some(i=>Math.hypot(i.x-casillaAMundo(x,tam),i.z-casillaAMundo(z,tam))<7))continue;
+    candidatos.push([x,z]);
+  }
+  for(let i=0;i<m.cfg.trampas&&candidatos.length;i++){
+    const [cx,cz]=candidatos.splice(Math.floor(r()*candidatos.length),1)[0];
+    const x=casillaAMundo(cx,tam),z=casillaAMundo(cz,tam);
+    const g=new THREE.Group();g.position.set(x,0,z);
+    const base=new THREE.Mesh(new THREE.BoxGeometry(3.1,.14,3.1),MAT.hierro);
+    base.position.y=.07;base.receiveShadow=true;g.add(base);
+    const pinchos=new THREE.Group();
+    for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
+      const pincho=new THREE.Mesh(new THREE.ConeGeometry(.21,1.15,7),
+        new THREE.MeshStandardMaterial({color:0xb8bcc4,roughness:.3,metalness:.9}));
+      pincho.position.set(a*1.05,.55,b*1.05);pincho.castShadow=true;pinchos.add(pincho);
+    }
+    pinchos.position.y=-1.12;g.add(pinchos);
+    m.grupo.add(g);
+    m.trampas.push({x,z,grupo:g,pinchos,fase:r()*3.2,sonado:false});
+  }
+}
+
+// ============================================================
+// Monstruos: los que patrullan
+// ============================================================
+function crearMonstruo(tipo){
+  const g=new THREE.Group();
+  const escala=tipo==='guardian'?1.45:tipo==='corredor'?.92:1.08;
+  const tela=new THREE.MeshStandardMaterial({color:tipo==='corredor'?0x2a0f14:0x14161f,
+    roughness:.95,emissive:0x05060a});
+  const capa=new THREE.Mesh(new THREE.ConeGeometry(.78,2.5,11,3),tela);
+  capa.position.y=1.25;capa.castShadow=true;g.add(capa);
+  const hombros=new THREE.Mesh(new THREE.SphereGeometry(.56,14,10),tela);
+  hombros.position.y=2.28;hombros.scale.set(1.15,.72,.9);g.add(hombros);
+  const capucha=new THREE.Mesh(new THREE.SphereGeometry(.4,14,12),tela);
+  capucha.position.y=2.72;capucha.scale.set(1,1.12,1.05);g.add(capucha);
+  const rostro=new THREE.Mesh(new THREE.SphereGeometry(.3,12,10),
+    new THREE.MeshBasicMaterial({color:0x020204}));
+  rostro.position.set(0,2.68,.17);g.add(rostro);
+  const colorOjos=tipo==='corredor'?0xff2a1a:tipo==='guardian'?0xff8a1a:0xffd23e;
+  const matOjo=new THREE.MeshBasicMaterial({color:colorOjos});
+  for(const lado of[-1,1]){
+    const ojo=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),matOjo);
+    ojo.position.set(lado*.13,2.76,.43);g.add(ojo);
+  }
+  haloLuz(g,0,2.72,.5,colorOjos,1.15).material.opacity=.4;
+  const brazos=[];
+  for(const lado of[-1,1]){
+    const brazo=new THREE.Group();brazo.position.set(lado*.58,2.32,0);
+    const manga=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,1.35,8),tela);
+    manga.position.y=-.62;brazo.add(manga);
+    for(let d=0;d<3;d++){
+      const garra=new THREE.Mesh(new THREE.ConeGeometry(.045,.42,6),
+        new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:.4}));
+      garra.position.set((d-1)*.11,-1.48,.05);
+      garra.rotation.x=Math.PI;garra.rotation.z=(d-1)*.3;brazo.add(garra);
+    }
+    brazo.rotation.z=lado*.34;g.add(brazo);brazos.push(brazo);
+  }
+  g.scale.setScalar(escala);
+  return {grupo:g,brazos,capa};
+}
+function crearMonstruos(r){
+  const m=juego.mundo,tam=m.tam;
+  const dist=distanciasBFS(m.rejilla,tam,m.entrada.cx,m.entrada.cz);
+  const lejos=[];
+  for(let z=1;z<tam-1;z++)for(let x=1;x<tam-1;x++){
+    if(m.rejilla[z*tam+x]===0&&dist[z*tam+x]>tam*.8&&
+       !(m.foso&&z>=m.foso.z0-1&&z<=m.foso.z1+1))lejos.push([x,z]);
+  }
+  for(let i=0;i<m.cfg.monstruos;i++){
+    const tipo=juego.sector===4&&i===0?'guardian':
+               juego.sector>=2&&i%2===1?'corredor':'acechador';
+    const [cx,cz]=lejos.length?lejos[Math.floor(r()*lejos.length)]:[m.puertaCasilla.cx,6];
+    const visual=crearMonstruo(tipo);
+    const x=casillaAMundo(cx,tam),z=casillaAMundo(cz,tam);
+    visual.grupo.position.set(x,0,z);
+    m.grupo.add(visual.grupo);
+    m.monstruos.push({tipo,x,z,y:0,yaw:r()*6.28,estado:'patrulla',camino:null,
+      pasoCamino:0,objetivo:null,sinVer:0,aturdido:0,recalculo:r(),
+      velocidad:m.cfg.velMonstruo*(tipo==='corredor'?1.32:tipo==='guardian'?.82:1),
+      visual,fase:r()*9,gruñidoEn:2+r()*5});
+  }
+}
+
+
+// ============================================================
+// Colisiones (rejilla: imposible atravesar muros)
+// ============================================================
+function esMuro(cx,cz){
+  const m=juego.mundo;
+  if(cx<0||cz<0||cx>=m.tam||cz>=m.tam)return true;
+  return m.rejilla[cz*m.tam+cx]===1;
+}
+function chocaEn(x,z,radio){
+  const tam=juego.mundo.tam;
+  const minX=mundoACasilla(x-radio,tam),maxX=mundoACasilla(x+radio,tam);
+  const minZ=mundoACasilla(z-radio,tam),maxZ=mundoACasilla(z+radio,tam);
+  for(let cz=minZ;cz<=maxZ;cz++)for(let cx=minX;cx<=maxX;cx++){
+    if(!esMuro(cx,cz))continue;
+    const centroX=casillaAMundo(cx,tam),centroZ=casillaAMundo(cz,tam);
+    const cercaX=clamp(x,centroX-CELDA/2,centroX+CELDA/2);
+    const cercaZ=clamp(z,centroZ-CELDA/2,centroZ+CELDA/2);
+    if(Math.hypot(x-cercaX,z-cercaZ)<radio)return true;
+  }
+  // Puerta cerrada bloquea
+  const p=juego.mundo.puerta;
+  if(p&&!p.abierta&&Math.abs(x-p.x)<2.3&&Math.abs(z-p.z)<.9+radio)return true;
+  return false;
+}
+function moverConColision(entidad,dx,dz,radio){
+  // Subpasos: ni corriendo ni con tirones se atraviesa un muro
+  const pasos=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.35));
+  for(let i=0;i<pasos;i++){
+    const sx=dx/pasos,sz=dz/pasos;
+    if(!chocaEn(entidad.x+sx,entidad.z,radio))entidad.x+=sx;
+    if(!chocaEn(entidad.x,entidad.z+sz,radio))entidad.z+=sz;
+  }
+}
+function alturaSueloEn(x,z,yActual){
+  const m=juego.mundo;
+  let suelo=0;
+  // Foso: sin plataforma debajo, se cae a la lava
+  if(m.foso){
+    const cx=mundoACasilla(x,m.tam),cz=mundoACasilla(z,m.tam);
+    if(cx>m.foso.x0&&cx<m.foso.x1&&cz>=m.foso.z0&&cz<=m.foso.z1)suelo=-3;
+  }
+  for(const p of m.plataformas){
+    if(Math.abs(x-p.x)<=p.w/2+.18&&Math.abs(z-p.z)<=p.d/2+.18){
+      if(p.top<=yActual+.58&&p.top>suelo)suelo=p.top;
+    }
+  }
+  return suelo;
+}
+function lineaVision(x1,z1,x2,z2){
+  const pasos=Math.ceil(Math.hypot(x2-x1,z2-z1)/.7);
+  for(let i=1;i<pasos;i++){
+    const t=i/pasos,x=lerp(x1,x2,t),z=lerp(z1,z2,t);
+    if(esMuro(mundoACasilla(x,juego.mundo.tam),mundoACasilla(z,juego.mundo.tam)))return false;
+  }
+  return true;
+}
+
+// ============================================================
+// Jugador
+// ============================================================
+const vistaAntorcha=new THREE.Group();
+{
+  const palo=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.62,7),MAT.maderaOscura);
+  palo.rotation.z=.5;vistaAntorcha.add(palo);
+  const cabeza=new THREE.Mesh(new THREE.CylinderGeometry(.09,.06,.2,8),
+    new THREE.MeshStandardMaterial({color:0x2c2018,roughness:1}));
+  cabeza.position.set(-.15,.3,0);vistaAntorcha.add(cabeza);
+  const llama=new THREE.Sprite(new THREE.SpriteMaterial({map:texLlama,transparent:true,
+    depthWrite:false,blending:THREE.AdditiveBlending}));
+  llama.scale.set(.17,.27,1);llama.position.set(-.15,.5,0);vistaAntorcha.add(llama);
+  vistaAntorcha.userData.llama=llama;
+  vistaAntorcha.position.set(.44,-.5,-.7);vistaAntorcha.scale.setScalar(.68);
+  camara.add(vistaAntorcha);escena.add(camara);
+}
+let balanceo=0,pasoAcumulado=0;
+function actualizarJugador(dt){
+  const j=juego.jugador,t=juego.teclas;
+  const adelante=(t.KeyW||t.ArrowUp?1:0)-(t.KeyS||t.ArrowDown?1:0);
+  const lateral=(t.KeyD||t.ArrowRight?1:0)-(t.KeyA||t.ArrowLeft?1:0);
+  j.agachado=!!(t.KeyC||t.ControlLeft);
+  const quiereCorrer=(t.ShiftLeft||t.ShiftRight)&&adelante>0&&!j.agachado;
+  const corriendo=quiereCorrer&&j.resistencia>.02;
+  if(corriendo)j.resistencia=Math.max(0,j.resistencia-dt*.24);
+  else j.resistencia=Math.min(1,j.resistencia+dt*(j.agachado?.2:.13));
+  const velocidad=j.agachado?2.3:corriendo?7.1:4.7;
+  const sin=Math.sin(j.yaw),cos=Math.cos(j.yaw);
+  let dx=(-sin*adelante+cos*lateral),dz=(-cos*adelante-sin*lateral);
+  const largo=Math.hypot(dx,dz);
+  if(largo>0){dx=dx/largo*velocidad*dt;dz=dz/largo*velocidad*dt;
+    moverConColision(j,dx,dz,.42);
+    balanceo+=dt*(corriendo?11:8);
+    pasoAcumulado+=velocidad*dt;
+    if(j.enSuelo&&pasoAcumulado>(corriendo?3.4:2.6)){
+      pasoAcumulado=0;if(!j.agachado)AudioJuego.paso(corriendo);
+    }
+  }
+  // Salto y gravedad
+  const suelo=alturaSueloEn(j.x,j.z,j.y);
+  if(t.Space&&j.enSuelo&&!j.agachado){
+    j.vy=7.4;j.enSuelo=false;AudioJuego.salto();
+  }
+  if(!j.enSuelo||j.y>suelo+.02){
+    j.vy-=19*dt;j.y+=j.vy*dt;
+    if(j.y<=suelo){
+      if(j.vy<-6)AudioJuego.aterrizar();
+      j.y=suelo;j.vy=0;j.enSuelo=true;
+    }
+  }else{j.y=suelo;j.vy=0;j.enSuelo=true;}
+  // Caída al foso
+  if(j.y<-1.15){
+    dañar(1,'🔥 ¡La lava te quema! Vuelves al borde del foso.');
+    const m=juego.mundo;
+    j.x=casillaAMundo(m.foso.x0+1,m.tam);j.z=casillaAMundo(m.foso.zc,m.tam);
+    j.y=0;j.vy=0;j.enSuelo=true;
+  }
+  j.invulnerable=Math.max(0,j.invulnerable-dt);
+  j.destelloCd=Math.max(0,j.destelloCd-dt);
+  // Cámara
+  const ojo=j.agachado?1.08:OJO;
+  const bobY=largo>0&&j.enSuelo?Math.sin(balanceo*2)*.045:0;
+  camara.position.set(j.x,j.y+ojo+bobY,j.z);
+  camara.rotation.order='YXZ';
+  camara.rotation.y=j.yaw;camara.rotation.x=j.pitch;
+  camara.rotation.z=largo>0&&j.enSuelo?Math.sin(balanceo)*.006:0;
+  // Antorcha en mano y su luz
+  vistaAntorcha.visible=j.antorcha;
+  if(j.antorcha){
+    vistaAntorcha.position.y=-.5+Math.sin(balanceo*2+1)*.015;
+    vistaAntorcha.userData.llama.scale.set(.16+Math.random()*.03,.26+Math.random()*.05,1);
+    luzAntorcha.intensity=14.5+Math.sin(performance.now()*.011)*1.8+Math.random()*1.4;
+  }else luzAntorcha.intensity=2.2; // resplandor mínimo para no ir a ciegas
+  luzAntorcha.position.set(j.x-Math.sin(j.yaw)*.4,j.y+1.9,j.z-Math.cos(j.yaw)*.4);
+  // La luna y sus sombras siguen al jugador
+  luna.position.set(j.x+38,64,j.z-26);
+  luna.target.position.set(j.x,0,j.z);
+  // Explorar minimapa
+  const tam=juego.mundo.tam;
+  const pcx=mundoACasilla(j.x,tam),pcz=mundoACasilla(j.z,tam);
+  for(let dz=-3;dz<=3;dz++)for(let dx=-3;dx<=3;dx++){
+    const cx=pcx+dx,cz=pcz+dz;
+    if(cx<0||cz<0||cx>=tam||cz>=tam)continue;
+    if(Math.hypot(dx,dz)<=3.2)juego.explorado[cz*tam+cx]=1;
+  }
+}
+function dañar(cantidad,mensaje){
+  const j=juego.jugador;
+  if(j.invulnerable>0&&cantidad>0)return;
+  j.salud-=cantidad;j.invulnerable=1.6;
+  AudioJuego.dano();
+  $('dano').style.opacity=1;
+  setTimeout(()=>$('dano').style.opacity=j.salud===1?.45:0,260);
+  if(mensaje)avisar(mensaje,3.2);
+  actualizarHUD();
+  if(j.salud<=0){
+    juego.muertes++;
+    j.salud=3;
+    const cp=j.checkpoint||{x:casillaAMundo(juego.mundo.entrada.cx,juego.mundo.tam),
+                             z:casillaAMundo(juego.mundo.entrada.cz,juego.mundo.tam)};
+    j.x=cp.x;j.z=cp.z;j.y=0;j.vy=0;
+    for(const mon of juego.mundo.monstruos){mon.estado='patrulla';mon.camino=null;}
+    avisar('💀 Te han atrapado… despiertas en el santuario.',3.6);
+    guardarPartida();
+  }
+}
+function destello(){
+  const j=juego.jugador;
+  if(j.destelloCd>0||juego.estado!=='jugando')return;
+  j.destelloCd=6;
+  AudioJuego.destello();
+  const flash=new THREE.PointLight(0xfff2c8,90,30,1.6);
+  flash.position.copy(camara.position);escena.add(flash);
+  setTimeout(()=>escena.remove(flash),190);
+  let aturdidos=0;
+  for(const mon of juego.mundo.monstruos){
+    const d=Math.hypot(mon.x-j.x,mon.z-j.z);
+    if(d<11&&lineaVision(j.x,j.z,mon.x,mon.z)){
+      mon.aturdido=4.2;mon.estado='aturdido';aturdidos++;
+    }
+  }
+  avisar(aturdidos?'✨ ¡Destello! Los has aturdido. ¡Corre!':'✨ Destello de luz',1.6);
+}
+
+// ============================================================
+// Objetivos e interacción
+// ============================================================
+function progresoRequisitos(){
+  const req=juego.mundo.cfg.requisito,hechos={};
+  for(const tipo of Object.keys(req))
+    hechos[tipo]=juego.mundo.interactuables.filter(i=>i.tipo===tipo&&i.hecho).length;
+  const completo=Object.keys(req).every(t=>hechos[t]>=req[t]);
+  return {req,hechos,completo};
+}
+function textoObjetivo(){
+  const {req,hechos,completo}=progresoRequisitos();
+  if(completo)
+    return juego.sector===SECTORES.length-1
+      ?'🌅 <b>¡La puerta final está abierta!</b> Cruza al norte y escapa'
+      :'🚪 <b>¡Puerta desbloqueada!</b> Ve al norte y crúzala';
+  const partes=Object.keys(req).map(t=>
+    `${NOMBRE_REQ[t]} <b>${hechos[t]}/${req[t]}</b>`);
+  return juego.mundo.cfg.objetivo+'<br><span style="font-size:14px">'+partes.join(' · ')+'</span>';
+}
+const TEXTOS_INTERACCION={
+  llave:'Recoger la llave de bronce',palanca:'Accionar la palanca',
+  cristal:'Encender el cristal de luz',runa:'Recoger la runa dorada',
+  pocion:'Beber la poción (cura 1 corazón)',cartel:'Leer el cartel',
+  santuario:'Descansar en el santuario (cura y guarda)',puerta:'Cruzar la puerta',
+};
+function detectarInteraccion(){
+  const j=juego.jugador;
+  let mejor=null,mejorDist=3.4;
+  for(const it of juego.mundo.interactuables){
+    if(it.hecho&&it.tipo!=='santuario'&&it.tipo!=='cartel'&&it.tipo!=='puerta')continue;
+    const d=Math.hypot(it.x-j.x,it.z-j.z);
+    if(d<mejorDist){mejor=it;mejorDist=d;}
+  }
+  juego.interaccion=mejor;
+  const caja=$('interaccion');
+  if(mejor){
+    let texto=TEXTOS_INTERACCION[mejor.tipo]||'Interactuar';
+    if(mejor.tipo==='puerta'&&!progresoRequisitos().completo)
+      texto='Puerta sellada: completa el objetivo del sector';
+    caja.innerHTML='<span class="tecla">E</span>'+texto;
+    caja.classList.remove('oculto');
+  }else caja.classList.add('oculto');
+}
+function completarInteractuable(it){
+  it.hecho=true;juego.mundo.hechos.add(it.id);
+  const antes=progresoRequisitos().completo;
+  actualizarHUD();guardarPartida();
+  return antes;
+}
+function interactuar(){
+  const it=juego.interaccion;
+  if(!it||juego.estado!=='jugando')return;
+  const j=juego.jugador;
+  switch(it.tipo){
+    case 'llave':
+      it.objeto.visible=false;AudioJuego.recoger();
+      avisar('🗝️ ¡Llave de bronce conseguida!',2.6);
+      completarInteractuable(it);break;
+    case 'runa':
+      it.objeto.visible=false;AudioJuego.runa();juego.runas++;juego.runasSector++;
+      avisar(`✦ Runa dorada (${juego.runas} en total)`,2.4);
+      completarInteractuable(it);break;
+    case 'pocion':
+      if(j.salud>=3){avisar('❤️ Ya tienes la salud completa.',2);return;}
+      it.objeto.visible=false;j.salud=Math.min(3,j.salud+1);AudioJuego.recoger();
+      avisar('🧪 Poción: +1 corazón',2.4);
+      completarInteractuable(it);break;
+    case 'palanca':{
+      AudioJuego.palanca();
+      const inicio=performance.now();
+      const animar=()=>{
+        const t=Math.min(1,(performance.now()-inicio)/650);
+        it.brazo.rotation.z=lerp(.65,-.65,t);
+        if(t<1)requestAnimationFrame(animar);
+      };animar();
+      const eraCompleto=completarInteractuable(it);
+      if(juego.mundo.puente&&!juego.mundo.puente.activo){
+        activarPuente();
+        avisar('🕹️ ¡Palanca accionada! Un puente de tablones cruza el foso.',3.4);
+      }else avisar('🕹️ ¡Palanca accionada! Algo se mueve entre los muros…',3);
+      if(eraCompleto)anunciarPuerta();
+      break;}
+    case 'cristal':{
+      it.cristal.material=MAT.cristalEncendido;it.halo.material.opacity=.65;
+      AudioJuego.cristal();
+      const luz=new THREE.PointLight(0x4fc4ff,20,20,1.7);
+      luz.position.set(it.x,2.6,it.z);juego.mundo.grupo.add(luz);
+      const eraCompleto=completarInteractuable(it);
+      const {hechos,req}=progresoRequisitos();
+      avisar(`💎 Cristal encendido (${hechos.cristal}/${req.cristal})`,2.6);
+      if(eraCompleto)anunciarPuerta();
+      break;}
+    case 'cartel':avisar(it.texto,4.2);AudioJuego.marca();break;
+    case 'santuario':
+      j.salud=3;j.checkpoint={x:it.x,z:it.z+3.4};
+      AudioJuego.santuario();actualizarHUD();guardarPartida();
+      avisar('✚ Santuario: salud restaurada y progreso guardado.',2.8);break;
+    case 'puerta':{
+      if(!progresoRequisitos().completo){
+        avisar('🔒 Sellada. '+juego.mundo.cfg.objetivo.replace(/<[^>]+>/g,''),3.4);
+        AudioJuego.tono(120,.3,'square',.12,80);return;
+      }
+      cruzarPuerta();break;}
+  }
+  detectarInteraccion();
+}
+function anunciarPuerta(){
+  AudioJuego.puerta();
+  avisar('🚪 ¡La puerta del norte se ha desbloqueado!',4);
+}
+function cruzarPuerta(){
+  const p=juego.mundo.puerta;
+  if(p.abierta)return;
+  p.abierta=true;AudioJuego.puerta();
+  const inicio=performance.now();
+  const animar=()=>{
+    const t=Math.min(1,(performance.now()-inicio)/2100);
+    p.apertura=t;
+    p.hoja.position.y=-5.2*t;                    // la puerta se hunde en el suelo
+    p.portal.material.opacity=t*.92;
+    if(t<1)requestAnimationFrame(animar);
+    else{
+      if(juego.sector>=SECTORES.length-1)ganarPartida();
+      else cargarSector(juego.sector+1,true);
+    }
+  };animar();
+  avisar(juego.sector>=SECTORES.length-1?'🌅 ¡La luz de fuera!':'🚪 La puerta se hunde… adelante.',2.6);
+}
+
+// Placas de presión: se activan pisándolas
+function actualizarPlacas(){
+  const j=juego.jugador;
+  for(const it of juego.mundo.interactuables){
+    if(it.tipo!=='placa'||it.hecho)continue;
+    if(Math.hypot(it.x-j.x,it.z-j.z)<1.15&&j.y<.4){
+      it.disco.position.y=.12;it.disco.material=MAT.oro;
+      AudioJuego.placa();
+      const eraCompleto=completarInteractuable(it);
+      const {hechos,req}=progresoRequisitos();
+      avisar(`⬛ Placa activada (${hechos.placa}/${req.placa})`,2.6);
+      if(eraCompleto)anunciarPuerta();
+    }
+  }
+}
+function actualizarTrampas(dt){
+  const j=juego.jugador,ahora=performance.now()/1000;
+  for(const trampa of juego.mundo.trampas){
+    const ciclo=(ahora+trampa.fase)%3.2;
+    const arriba=ciclo<1.15;
+    const objetivoY=arriba?0:-1.12;
+    trampa.pinchos.position.y=lerp(trampa.pinchos.position.y,objetivoY,Math.min(1,dt*13));
+    if(arriba&&!trampa.sonado){
+      trampa.sonado=true;
+      if(Math.hypot(trampa.x-j.x,trampa.z-j.z)<13)AudioJuego.pinchos();
+    }
+    if(!arriba)trampa.sonado=false;
+    if(ciclo<.85&&j.y<.35&&Math.abs(j.x-trampa.x)<1.35&&Math.abs(j.z-trampa.z)<1.35){
+      dañar(1,'⚠️ ¡Pinchos! Salta sobre ellos o espera a que bajen.');
+      // empujón fuera de la trampa
+      const dx=j.x-trampa.x,dz=j.z-trampa.z,l=Math.hypot(dx,dz)||1;
+      moverConColision(j,dx/l*2.4,dz/l*2.4,.42);
+    }
+  }
+}
+
+// ============================================================
+// IA de los monstruos
+// ============================================================
+function casillaDe(x,z){return[mundoACasilla(x,juego.mundo.tam),mundoACasilla(z,juego.mundo.tam)];}
+function buscarCamino(mon,tx,tz){
+  const [sx,sz]=casillaDe(mon.x,mon.z),[gx,gz]=casillaDe(tx,tz);
+  mon.camino=caminoBFS(juego.mundo.rejilla,juego.mundo.tam,sx,sz,gx,gz);
+  mon.pasoCamino=mon.camino&&mon.camino.length>1?1:0;
+}
+function actualizarMonstruos(dt){
+  const j=juego.jugador,m=juego.mundo;
+  let persiguiendo=false;
+  for(const mon of m.monstruos){
+    const distancia=Math.hypot(j.x-mon.x,j.z-mon.z);
+    mon.gruñidoEn-=dt;
+    if(mon.gruñidoEn<0){mon.gruñidoEn=4+Math.random()*6;AudioJuego.gruñido(distancia);}
+    if(mon.aturdido>0){
+      mon.aturdido-=dt;
+      mon.visual.grupo.rotation.z=Math.sin(performance.now()*.02)*.08;
+      if(mon.aturdido<=0){mon.estado='patrulla';mon.camino=null;mon.visual.grupo.rotation.z=0;}
+    }else{
+      // Detección: vista (antorcha/agachado importan) y oído (correr)
+      const alcanceVista=(j.antorcha?27:16)*(j.agachado?.52:1);
+      const corriendo=(juego.teclas.ShiftLeft||juego.teclas.ShiftRight)&&juego.teclas.KeyW;
+      const ve=distancia<alcanceVista&&lineaVision(mon.x,mon.z,j.x,j.z);
+      const oye=corriendo&&distancia<11;
+      const enSantuario=m.interactuables.some(i=>i.tipo==='santuario'&&
+        Math.hypot(i.x-j.x,i.z-j.z)<5.2);
+      if((ve||oye)&&!enSantuario){
+        if(mon.estado!=='caza')AudioJuego.gruñido(4);
+        mon.estado='caza';mon.sinVer=0;mon.ultimaPos={x:j.x,z:j.z};
+      }else if(mon.estado==='caza'){
+        mon.sinVer+=dt;
+        if(mon.sinVer>5.5){mon.estado='patrulla';mon.camino=null;}
+      }
+      if(mon.estado==='caza')persiguiendo=true;
+      mon.recalculo-=dt;
+      if(mon.estado==='caza'&&mon.recalculo<=0){
+        mon.recalculo=.55;
+        buscarCamino(mon,mon.ultimaPos?mon.ultimaPos.x:j.x,mon.ultimaPos?mon.ultimaPos.z:j.z);
+        if(ve)mon.ultimaPos={x:j.x,z:j.z};
+      }
+      if(mon.estado==='patrulla'&&(!mon.camino||mon.pasoCamino>=mon.camino.length)){
+        // destino de patrulla aleatorio pero alcanzable
+        for(let intento=0;intento<14;intento++){
+          const cx=1+Math.floor(Math.random()*(m.tam-2));
+          const cz=1+Math.floor(Math.random()*(m.tam-2));
+          if(m.rejilla[cz*m.tam+cx]!==0)continue;
+          if(m.foso&&cz>=m.foso.z0-1&&cz<=m.foso.z1+1)continue;
+          buscarCamino(mon,casillaAMundo(cx,m.tam),casillaAMundo(cz,m.tam));
+          if(mon.camino&&mon.camino.length>4)break;
+        }
+      }
+      // Seguir el camino casilla a casilla (nunca atraviesa muros)
+      let velocidad=mon.velocidad*(mon.estado==='caza'?1.42:.62);
+      if(mon.camino&&mon.pasoCamino<mon.camino.length){
+        const [cx,cz]=mon.camino[mon.pasoCamino];
+        const tx=casillaAMundo(cx,m.tam),tz=casillaAMundo(cz,m.tam);
+        const dx=tx-mon.x,dz=tz-mon.z,d=Math.hypot(dx,dz);
+        if(d<.5)mon.pasoCamino++;
+        else{
+          mon.x+=dx/d*velocidad*dt;mon.z+=dz/d*velocidad*dt;
+          mon.yaw=Math.atan2(dx,dz);
+        }
+      }
+      // Captura
+      if(distancia<1.35&&j.y<1.6&&!enSantuario){
+        dañar(1,'👁️ ¡Te ha alcanzado! Huye o usa el destello (clic).');
+        mon.aturdido=3.2;mon.estado='aturdido';
+        const dx=j.x-mon.x,dz=j.z-mon.z,l=Math.hypot(dx,dz)||1;
+        moverConColision(j,dx/l*3,dz/l*3,.42);
+      }
+    }
+    // Animación: flota, capa ondea, brazos buscan
+    const t=performance.now()/1000+mon.fase;
+    mon.visual.grupo.position.set(mon.x,.16+Math.sin(t*2.1)*.09,mon.z);
+    mon.visual.grupo.rotation.y=mon.yaw;
+    const caza=mon.estado==='caza';
+    mon.visual.brazos[0].rotation.x=lerp(mon.visual.brazos[0].rotation.x,
+      caza?-1.25+Math.sin(t*6)*.22:-.25+Math.sin(t*1.7)*.14,dt*6);
+    mon.visual.brazos[1].rotation.x=lerp(mon.visual.brazos[1].rotation.x,
+      caza?-1.25+Math.cos(t*6)*.22:-.25+Math.cos(t*1.7)*.14,dt*6);
+    mon.visual.capa.rotation.y=Math.sin(t*1.3)*.07;
+  }
+  $('persecucion').style.opacity=persiguiendo?1:0;
+  if(persiguiendo){
+    juego.latidoEn=(juego.latidoEn||0)-dt;
+    if(juego.latidoEn<0){juego.latidoEn=.85;AudioJuego.latido();}
+  }
+}
+
+// ============================================================
+// Marcas de tiza
+// ============================================================
+function dibujarMarca(marca){
+  const plano=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.5),MAT.tiza);
+  plano.rotation.x=-Math.PI/2;plano.rotation.z=marca.yaw;
+  plano.position.set(marca.x,.035,marca.z);
+  plano.renderOrder=2;
+  juego.mundo.grupo.add(plano);
+}
+function dejarMarca(){
+  if(juego.estado!=='jugando')return;
+  const j=juego.jugador;
+  const marca={x:j.x-Math.sin(j.yaw)*1.1,z:j.z-Math.cos(j.yaw)*1.1,yaw:j.yaw};
+  juego.marcas.push(marca);
+  if(juego.marcas.length>240)juego.marcas.shift();
+  dibujarMarca(marca);AudioJuego.marca();
+  avisar('✏️ Marca de tiza (apunta hacia donde miras)',1.4);
+}
+
+
+// ============================================================
+// HUD, minimapa y avisos
+// ============================================================
+function avisar(texto,segundos=2.6){
+  const caja=$('aviso');
+  caja.textContent=texto;caja.style.opacity=1;
+  juego.avisoHasta=performance.now()+segundos*1000;
+}
+function actualizarHUD(){
+  const j=juego.jugador;
+  $('corazones').innerHTML=[1,2,3].map(i=>
+    i<=j.salud?'♥':'<span class="vacio">♥</span>').join('');
+  $('dano').style.opacity=j.salud===1?.45:0;
+  $('objetivo').innerHTML=textoObjetivo();
+  const {req,hechos}=progresoRequisitos();
+  const lineas=Object.keys(req).map(t=>`${NOMBRE_REQ[t]} ${hechos[t]}/${req[t]}`);
+  lineas.push(`✦ Runas ${juego.runas}`);
+  lineas.push(j.antorcha?'🔥 Antorcha encendida (F)':'🌑 Antorcha apagada (F)');
+  $('bolsillo').innerHTML=lineas.join('<br>');
+}
+function dibujarMinimapa(){
+  const canvas=$('minimapa'),ctx=canvas.getContext('2d');
+  const m=juego.mundo,tam=m.tam,j=juego.jugador;
+  ctx.clearRect(0,0,300,300);
+  ctx.save();
+  ctx.beginPath();ctx.arc(150,150,148,0,7);ctx.clip();
+  ctx.fillStyle='rgba(10,12,20,.9)';ctx.fillRect(0,0,300,300);
+  const escala=300/17; // 17 casillas de diámetro
+  const pcx=j.x/CELDA+tam/2,pcz=j.z/CELDA+tam/2;
+  for(let cz=Math.floor(pcz-9);cz<=pcz+9;cz++)for(let cx=Math.floor(pcx-9);cx<=pcx+9;cx++){
+    if(cx<0||cz<0||cx>=tam||cz>=tam||!juego.explorado[cz*tam+cx])continue;
+    const px=150+(cx+.5-pcx)*escala,py=150+(cz+.5-pcz)*escala;
+    ctx.fillStyle=m.rejilla[cz*tam+cx]===1?'#4d4a42':'#232733';
+    ctx.fillRect(px-escala/2,py-escala/2,escala+.6,escala+.6);
+  }
+  const punto=(x,z,color,radio)=>{
+    const px=150+(x/CELDA+tam/2-pcx)*escala,py=150+(z/CELDA+tam/2-pcz)*escala;
+    if(Math.hypot(px-150,py-150)>142)return;
+    ctx.fillStyle=color;ctx.beginPath();ctx.arc(px,py,radio,0,7);ctx.fill();
+  };
+  for(const marca of juego.marcas)punto(marca.x,marca.z,'#ffe9a8',3);
+  for(const it of m.interactuables){
+    if(it.tipo==='puerta')punto(it.x,it.z,progresoRequisitos().completo?'#7dff8a':'#c8432b',6);
+    if(it.tipo==='santuario')punto(it.x,it.z,'#ffd968',5);
+  }
+  // Monstruos cercanos que te persiguen (solo si los oyes venir)
+  for(const mon of m.monstruos)
+    if(mon.estado==='caza'&&Math.hypot(mon.x-j.x,mon.z-j.z)<26)punto(mon.x,mon.z,'#ff3b2a',5);
+  // Jugador con dirección
+  ctx.translate(150,150);ctx.rotate(-j.yaw);
+  ctx.fillStyle='#fff3cf';
+  ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(6.5,7);ctx.lineTo(-6.5,7);ctx.closePath();ctx.fill();
+  ctx.restore();
+  ctx.fillStyle='#d8c690';ctx.font='bold 17px Georgia';ctx.textAlign='center';
+  ctx.fillText('N',150,24);
+}
+function dibujarMapaGrande(){
+  const canvas=$('mapaCanvas'),ctx=canvas.getContext('2d');
+  const m=juego.mundo,tam=m.tam,escala=640/tam;
+  ctx.fillStyle='#0a0c14';ctx.fillRect(0,0,640,640);
+  for(let cz=0;cz<tam;cz++)for(let cx=0;cx<tam;cx++){
+    if(!juego.explorado[cz*tam+cx])continue;
+    ctx.fillStyle=m.rejilla[cz*tam+cx]===1?'#55524a':'#262b3a';
+    ctx.fillRect(cx*escala,cz*escala,escala+.5,escala+.5);
+  }
+  ctx.font=`${Math.max(13,escala*1.6)}px Georgia`;ctx.textAlign='center';
+  for(const it of m.interactuables){
+    const px=(it.x/CELDA+tam/2)*escala,py=(it.z/CELDA+tam/2)*escala;
+    if(it.tipo==='puerta'){ctx.fillStyle='#7dff8a';ctx.fillText('◆',px,py);}
+    if(it.tipo==='santuario'){ctx.fillStyle='#ffd968';ctx.fillText('✚',px,py);}
+  }
+  ctx.fillStyle='#ffe9a8';
+  for(const marca of juego.marcas)
+    ctx.fillRect((marca.x/CELDA+tam/2)*escala-2,(marca.z/CELDA+tam/2)*escala-2,4,4);
+  const j=juego.jugador;
+  ctx.fillStyle='#ffffff';ctx.font='bold 20px Georgia';
+  ctx.fillText('✦',(j.x/CELDA+tam/2)*escala,(j.z/CELDA+tam/2)*escala+7);
+}
+function actualizarBrujula(){
+  const puntos=['N','NE','E','SE','S','SO','O','NO'];
+  let html='';
+  for(let rep=0;rep<3;rep++)for(const p of puntos)
+    html+=`<span style="display:inline-block;width:85px;text-align:center">${p}</span>`;
+  const caja=$('brujulaInt');
+  if(caja.innerHTML!==html)caja.innerHTML=html;
+  // yaw=0 mira al norte (-Z)
+  let rumbo=(-juego.jugador.yaw)%(Math.PI*2);
+  if(rumbo<0)rumbo+=Math.PI*2;
+  const pxPorVuelta=85*8;
+  caja.style.left=(170-pxPorVuelta-(rumbo/(Math.PI*2))*pxPorVuelta)+'px';
+}
+
+// ============================================================
+// Guardado y carga de sector
+// ============================================================
+function guardarPartida(){
+  if(!juego.mundo||juego.estado==='fin')return;
+  const j=juego.jugador;
+  const datos={
+    sector:juego.sector,x:j.x,z:j.z,yaw:j.yaw,salud:j.salud,
+    checkpoint:j.checkpoint,runas:juego.runas,muertes:juego.muertes,
+    tiempo:juego.tiempo,hechos:[...juego.mundo.hechos],
+    marcas:juego.marcas,
+    explorado:[...juego.explorado].join(''),
+    fecha:Date.now(),
+  };
+  localStorage.setItem('laberinto-eterno-partida',JSON.stringify(datos));
+}
+function cargarSector(numSector,desdePuerta,datosGuardados=null){
+  juego.sector=numSector;juego.runasSector=0;
+  construirSector(numSector,datosGuardados);
+  const m=juego.mundo,j=juego.jugador;
+  if(datosGuardados&&datosGuardados.x!==undefined){
+    j.x=datosGuardados.x;j.z=datosGuardados.z;j.yaw=datosGuardados.yaw||0;
+    j.salud=datosGuardados.salud||3;j.checkpoint=datosGuardados.checkpoint||null;
+  }else{
+    j.x=casillaAMundo(m.entrada.cx,m.tam);
+    j.z=casillaAMundo(m.entrada.cz,m.tam)+2.2;
+    j.yaw=0;j.pitch=0;j.salud=3;
+    j.checkpoint={x:j.x,z:j.z};
+  }
+  j.y=alturaSueloEn(j.x,j.z,2);if(j.y<0)j.y=0;
+  j.vy=0;j.enSuelo=true;j.resistencia=1;j.invulnerable=0;j.destelloCd=0;
+  // Cristales ya encendidos recuperan su luz
+  for(const it of m.interactuables)
+    if(it.tipo==='cristal'&&it.hecho){
+      const luz=new THREE.PointLight(0x4fc4ff,20,20,1.7);
+      luz.position.set(it.x,2.6,it.z);m.grupo.add(luz);
+    }
+  actualizarHUD();detectarInteraccion();
+  const banner=$('sectorBanner');
+  banner.querySelector('h2').textContent=m.cfg.nombre;
+  banner.querySelector('p').textContent='« '+m.cfg.titulo+' »';
+  banner.style.opacity=1;
+  setTimeout(()=>banner.style.opacity=0,3400);
+  avisar(m.cfg.objetivo.replace(/<[^>]+>/g,''),5);
+  guardarPartida();
+}
+function ganarPartida(){
+  juego.estado='fin';
+  AudioJuego.victoria();
+  localStorage.removeItem('laberinto-eterno-partida');
+  const minutos=Math.floor(juego.tiempo/60),segundos=Math.floor(juego.tiempo%60);
+  $('finStats').innerHTML=
+    `⏱️ Tiempo de escape: <b>${minutos}:${String(segundos).padStart(2,'0')}</b><br>`+
+    `✦ Runas doradas: <b>${juego.runas}</b><br>`+
+    `💀 Veces atrapado: <b>${juego.muertes}</b>`;
+  mostrarPantalla('fin');
+  document.exitPointerLock&&document.exitPointerLock();
+}
+
+// ============================================================
+// Pantallas y flujo
+// ============================================================
+function mostrarPantalla(id){
+  for(const p of ['menu','ayuda','ajustes','pausa','mapaGrande','fin'])
+    $(p).classList.toggle('oculto',p!==id);
+  $('hud').classList.toggle('oculto',!(id===null||id==='pausa'||id==='mapaGrande'));
+  if(id==='menu')refrescarMenu();
+}
+function refrescarMenu(){
+  const partida=leerPartida();
+  $('btnContinuar').disabled=!partida;
+  $('progresoGuardado').textContent=partida
+    ?`Guardado: ${SECTORES[partida.sector].nombre} «${SECTORES[partida.sector].titulo}» · ✦ ${partida.runas||0} runas`
+    :'Sin partida guardada todavía.';
+}
+function empezarJuego(nueva){
+  AudioJuego.iniciar();
+  if(AudioJuego.ctx&&AudioJuego.ctx.state==='suspended')AudioJuego.ctx.resume();
+  if(nueva){
+    localStorage.removeItem('laberinto-eterno-partida');
+    juego.tiempo=0;juego.muertes=0;juego.runas=0;
+    cargarSector(0,false);
+  }else{
+    const partida=leerPartida();
+    if(!partida)return;
+    juego.tiempo=partida.tiempo||0;juego.muertes=partida.muertes||0;
+    juego.runas=partida.runas||0;
+    cargarSector(partida.sector,false,partida);
+  }
+  juego.estado='jugando';
+  mostrarPantalla(null);
+  lienzo.requestPointerLock&&lienzo.requestPointerLock();
+}
+function pausar(){
+  if(juego.estado!=='jugando')return;
+  juego.estado='pausa';guardarPartida();
+  $('pausaInfo').textContent=
+    `${SECTORES[juego.sector].nombre} «${SECTORES[juego.sector].titulo}» · ✦ ${juego.runas} runas · progreso guardado`;
+  mostrarPantalla('pausa');
+  document.exitPointerLock&&document.exitPointerLock();
+}
+function seguir(){
+  juego.estado='jugando';mostrarPantalla(null);
+  lienzo.requestPointerLock&&lienzo.requestPointerLock();
+}
+
+// ============================================================
+// Entrada: teclado, ratón, botones
+// ============================================================
+addEventListener('keydown',e=>{
+  if(['Space','Tab','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
+  if(e.repeat){juego.teclas[e.code]=true;return;}
+  juego.teclas[e.code]=true;
+  if(juego.estado==='jugando'){
+    if(e.code==='KeyE')interactuar();
+    if(e.code==='KeyQ')dejarMarca();
+    if(e.code==='KeyF'){
+      juego.jugador.antorcha=!juego.jugador.antorcha;
+      AudioJuego.ruido(.15,.12,juego.jugador.antorcha?900:500);
+      avisar(juego.jugador.antorcha?'🔥 Antorcha encendida':'🌑 Antorcha apagada: te ven menos',1.6);
+      actualizarHUD();
+    }
+    if(e.code==='KeyM'){
+      juego.estado='mapa';dibujarMapaGrande();mostrarPantalla('mapaGrande');
+      document.exitPointerLock&&document.exitPointerLock();
+    }
+    if(e.code==='KeyN'){
+      ajustes.silencio=!ajustes.silencio;guardarAjustes();AudioJuego.aplicarVolumen();
+      $('chkSilencio').checked=ajustes.silencio;
+      avisar(ajustes.silencio?'🔇 Silencio':'🔊 Sonido activado',1.4);
+    }
+    if(e.code==='Escape')pausar();
+  }else if(juego.estado==='mapa'&&(e.code==='KeyM'||e.code==='Escape')){
+    seguir();
+  }else if(juego.estado==='pausa'&&e.code==='Escape'){
+    seguir();
+  }
+});
+addEventListener('keyup',e=>{juego.teclas[e.code]=false;});
+document.addEventListener('mousemove',e=>{
+  if(juego.estado!=='jugando'||document.pointerLockElement!==lienzo)return;
+  const j=juego.jugador;
+  j.yaw-=e.movementX*.0021*ajustes.sens;
+  j.pitch=clamp(j.pitch-e.movementY*.0021*ajustes.sens,-1.35,1.35);
+});
+lienzo.addEventListener('mousedown',()=>{
+  if(juego.estado==='jugando'&&document.pointerLockElement===lienzo)destello();
+});
+document.addEventListener('pointerlockchange',()=>{
+  if(document.pointerLockElement!==lienzo&&juego.estado==='jugando')pausar();
+});
+lienzo.addEventListener('click',()=>{
+  if(juego.estado==='jugando'&&document.pointerLockElement!==lienzo)
+    lienzo.requestPointerLock&&lienzo.requestPointerLock();
+});
+
+$('btnNueva').onclick=()=>{
+  if(leerPartida()&&!confirm('¿Empezar de cero? Se borrará la partida guardada.'))return;
+  empezarJuego(true);
+};
+$('btnContinuar').onclick=()=>empezarJuego(false);
+$('btnAyuda').onclick=()=>mostrarPantalla('ayuda');
+$('btnAjustes').onclick=()=>mostrarPantalla('ajustes');
+$('btnVolverAyuda').onclick=()=>mostrarPantalla(juego.estado==='pausa'?'pausa':'menu');
+$('btnVolverAjustes').onclick=()=>mostrarPantalla(juego.estado==='pausa'?'pausa':'menu');
+$('btnSeguir').onclick=seguir;
+$('btnPausaAyuda').onclick=()=>mostrarPantalla('ayuda');
+$('btnPausaAjustes').onclick=()=>mostrarPantalla('ajustes');
+$('btnSalirMenu').onclick=()=>{
+  guardarPartida();juego.estado='menu';mostrarPantalla('menu');
+};
+$('btnCerrarMapa').onclick=seguir;
+$('btnOtraVez').onclick=()=>empezarJuego(true);
+$('btnFinMenu').onclick=()=>{juego.estado='menu';mostrarPantalla('menu');};
+
+// Ajustes UI
+$('selCalidad').value=ajustes.calidad;
+$('rngSens').value=Math.round(ajustes.sens*100);
+$('rngVol').value=Math.round(ajustes.volumen*100);
+$('chkSilencio').checked=ajustes.silencio;
+$('selCalidad').onchange=e=>{
+  ajustes.calidad=e.target.value;guardarAjustes();redimensionar();
+  luna.castShadow=ajustes.calidad!=='baja';
+  luna.shadow.mapSize.set(ajustes.calidad==='alta'?2048:1024,ajustes.calidad==='alta'?2048:1024);
+  if(luna.shadow.map){luna.shadow.map.dispose();luna.shadow.map=null;}
+};
+$('rngSens').oninput=e=>{ajustes.sens=e.target.value/100;guardarAjustes();};
+$('rngVol').oninput=e=>{ajustes.volumen=e.target.value/100;guardarAjustes();AudioJuego.aplicarVolumen();};
+$('chkSilencio').onchange=e=>{ajustes.silencio=e.target.checked;guardarAjustes();AudioJuego.aplicarVolumen();};
+luna.castShadow=ajustes.calidad!=='baja';
+
+// ============================================================
+// Bucle principal
+// ============================================================
+let ultimoTiempo=performance.now(),tiempoMinimapa=0,tiempoLuces=0;
+function animarInteractuables(dt){
+  const t=performance.now()/1000;
+  for(const it of juego.mundo.interactuables){
+    if(it.hecho&&it.tipo!=='santuario')continue;
+    if(it.tipo==='llave'||it.tipo==='runa'){
+      it.objeto.rotation.y=t*1.8+it.fase;
+      it.objeto.position.y=(it.tipo==='llave'?1.72:1.15)+Math.sin(t*2.2+it.fase)*.13;
+    }
+    if(it.tipo==='cristal'){
+      it.cristal.rotation.y=t*1.2+it.fase;
+      it.objeto.position.y=2.05+Math.sin(t*1.6+it.fase)*.1;
+    }
+    if(it.tipo==='santuario'&&it.cristal){
+      it.cristal.rotation.y=t*.9;
+      it.cristal.position.y=1.9+Math.sin(t*1.8)*.12;
+    }
+  }
+  for(const a of juego.mundo.antorchas){
+    if(!a.llama)continue;
+    const d=Math.hypot(a.x-juego.jugador.x,a.z-juego.jugador.z);
+    a.llama.visible=d<70;
+    if(a.llama.visible)
+      a.llama.scale.set(.8+Math.sin(t*11+a.fase)*.1,1.2+Math.sin(t*13+a.fase*2)*.16,1);
+  }
+  // Luces de pared: solo las 5 antorchas más cercanas
+  tiempoLuces-=dt;
+  if(tiempoLuces<=0){
+    tiempoLuces=.3;
+    const cercanas=[...juego.mundo.antorchas]
+      .sort((a,b)=>Math.hypot(a.x-juego.jugador.x,a.z-juego.jugador.z)-
+                   Math.hypot(b.x-juego.jugador.x,b.z-juego.jugador.z))
+      .slice(0,lucesPared.length);
+    lucesPared.forEach((luz,i)=>{
+      const a=cercanas[i];
+      if(a&&Math.hypot(a.x-juego.jugador.x,a.z-juego.jugador.z)<34){
+        luz.position.set(a.x+a.dx*.5,3.1,a.z+a.dz*.5);
+        luz.intensity=8.5;
+      }else luz.intensity=0;
+    });
+  }
+  lucesPared.forEach((luz,i)=>{
+    if(luz.intensity>0)luz.intensity=8.2+Math.sin(t*12+i*2.4)*1.5;
+  });
+  const estrellas=escena.getObjectByName('estrellas');
+  if(estrellas){estrellas.position.x=juego.jugador.x;estrellas.position.z=juego.jugador.z;}
+}
+function bucle(){
+  requestAnimationFrame(bucle);
+  const ahora=performance.now();
+  const dt=Math.min(.05,(ahora-ultimoTiempo)/1000);
+  ultimoTiempo=ahora;
+  if(juego.estado==='jugando'&&juego.mundo){
+    juego.tiempo+=dt;
+    actualizarJugador(dt);
+    actualizarMonstruos(dt);
+    actualizarPlacas();
+    actualizarTrampas(dt);
+    detectarInteraccion();
+    animarInteractuables(dt);
+    actualizarBrujula();
+    $('resistencia').firstElementChild.style.width=(juego.jugador.resistencia*100)+'%';
+    $('destelloBarra').firstElementChild.style.width=
+      ((1-juego.jugador.destelloCd/6)*100)+'%';
+    tiempoMinimapa-=dt;
+    if(tiempoMinimapa<=0){tiempoMinimapa=.12;dibujarMinimapa();}
+    juego.guardadoEn-=dt;
+    if(juego.guardadoEn<=0){juego.guardadoEn=6;guardarPartida();}
+    if(ahora>juego.avisoHasta)$('aviso').style.opacity=0;
+  }else if(juego.mundo&&(juego.estado==='menu'||juego.estado==='fin')){
+    // Cámara lenta sobre el sector tras el menú
+    const t=ahora/1000;
+    camara.position.set(Math.sin(t*.05)*26,17,Math.cos(t*.05)*26);
+    camara.lookAt(0,1,0);
+    animarInteractuables(dt);
+  }
+  renderer.render(escena,camara);
+}
+// Fondo vivo del menú: sector I cargado sin jugar
+construirSector(0,null);
+juego.jugador.x=0;juego.jugador.z=casillaAMundo(juego.mundo.entrada.cz,juego.mundo.tam);
+refrescarMenu();
+bucle();
+
+// Gancho de verificación automática (pruebas headless)
+window.__juego={juego,SECTORES,empezarJuego,cargarSector,interactuar,destello,
+  dejarMarca,guardarPartida,progresoRequisitos,alturaSueloEn,chocaEn,
+  rendererInfo:()=>({llamadas:renderer.info.render.calls,
+                     triangulos:renderer.info.render.triangles})};
+
+</script>
+</body>
+</html>
