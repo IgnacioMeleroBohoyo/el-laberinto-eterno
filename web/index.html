@@ -7,7 +7,9 @@
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{width:100%;height:100%;overflow:hidden;background:#07090f;font-family:Georgia,'Times New Roman',serif;color:#e8dfc8}
-  #lienzo{position:fixed;inset:0;display:block}
+  #lienzo{position:fixed;inset:0;width:100vw;height:100vh;display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+  body:after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8;background:repeating-linear-gradient(0deg,rgba(0,0,0,.13) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%);mix-blend-mode:multiply}
+  #hud,#menu,#ayuda,#ajustes,#pausa,#fin{font-family:'Courier New',monospace} #hud *,.pantalla *{border-radius:0!important;text-shadow:2px 2px 0 #000} .boton{box-shadow:4px 4px 0 #000} #mira{width:8px;height:8px;margin:-4px;border-radius:0!important}
   .oculto{display:none!important}
   /* ---------- HUD ---------- */
   #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
@@ -126,6 +128,8 @@
     <h3>⚙️ AJUSTES</h3>
     <div class="fila"><label>Calidad gráfica</label>
       <select id="selCalidad"><option value="baja">Baja</option><option value="media">Media</option><option value="alta">Alta</option></select></div>
+    <div class="fila"><label>Pixelado estilo Doom</label>
+      <select id="selPixel"><option value="suave">Suave (540p)</option><option value="doom">Doom (360p)</option><option value="extremo">Extremo (240p)</option></select></div>
     <div class="fila"><label>Sensibilidad del ratón</label>
       <input type="range" id="rngSens" min="40" max="220" value="100"></div>
     <div class="fila"><label>Volumen</label>
@@ -202,25 +206,28 @@ const SECTORES=[
 const NOMBRE_REQ={llave:'🗝️ Llaves',placa:'⬛ Placas',palanca:'🕹️ Palanca',cristal:'💎 Cristales'};
 
 // ---------- Ajustes y guardado ----------
-const ajustes=Object.assign({calidad:'alta',sens:1,volumen:.8,silencio:false},
+const ajustes=Object.assign({calidad:'alta',pixel:'doom',sens:1,volumen:.8,silencio:false},
   JSON.parse(localStorage.getItem('laberinto-eterno-ajustes')||'{}'));
 function guardarAjustes(){localStorage.setItem('laberinto-eterno-ajustes',JSON.stringify(ajustes));}
 function leerPartida(){try{return JSON.parse(localStorage.getItem('laberinto-eterno-partida')||'null');}catch(e){return null;}}
 
 // ---------- Escena ----------
 const lienzo=$('lienzo');
-const renderer=new THREE.WebGLRenderer({canvas:lienzo,antialias:true,powerPreference:'high-performance'});
+const renderer=new THREE.WebGLRenderer({canvas:lienzo,antialias:false,powerPreference:'high-performance'});
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.3;
+renderer.toneMappingExposure=1.22;
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.type=THREE.BasicShadowMap;
 const escena=new THREE.Scene();
 const camara=new THREE.PerspectiveCamera(74,1,.08,260);
 function redimensionar(){
-  renderer.setSize(innerWidth,innerHeight);
-  const pr=ajustes.calidad==='alta'?Math.min(devicePixelRatio,2):ajustes.calidad==='media'?Math.min(devicePixelRatio,1.5):1;
-  renderer.setPixelRatio(pr);
+  // Render interno bajo, escalado con píxeles nítidos: estética Doom deliberada.
+  const altoObjetivo=ajustes.pixel==='extremo'?240:ajustes.pixel==='suave'?540:360;
+  const escala=Math.min(1,altoObjetivo/innerHeight);
+  renderer.setPixelRatio(1);
+  renderer.setSize(Math.max(320,Math.round(innerWidth*escala)),Math.max(200,Math.round(innerHeight*escala)),false);
+  lienzo.style.width='100vw';lienzo.style.height='100vh';
   camara.aspect=innerWidth/innerHeight;camara.updateProjectionMatrix();
 }
 addEventListener('resize',redimensionar);redimensionar();
@@ -228,13 +235,13 @@ addEventListener('resize',redimensionar);redimensionar();
 const luzAmbiente=new THREE.HemisphereLight(0x8fa3cc,0x1c1a14,.68);escena.add(luzAmbiente);
 const luna=new THREE.DirectionalLight(0xbdd0ff,1.2);
 luna.castShadow=true;
-luna.shadow.mapSize.set(2048,2048);
+luna.shadow.mapSize.set(1024,1024);
 luna.shadow.camera.left=-46;luna.shadow.camera.right=46;
 luna.shadow.camera.top=46;luna.shadow.camera.bottom=-46;
 luna.shadow.camera.near=1;luna.shadow.camera.far=160;
 luna.shadow.bias=-0.0006;luna.shadow.normalBias=.05;
 escena.add(luna);escena.add(luna.target);
-const luzAntorcha=new THREE.PointLight(0xffa640,15,22,1.7);escena.add(luzAntorcha);
+const luzAntorcha=new THREE.PointLight(0xffa640,9,20,1.7);escena.add(luzAntorcha);
 // Reserva de luces para las antorchas de pared más cercanas
 const lucesPared=[];
 for(let i=0;i<5;i++){const l=new THREE.PointLight(0xff9040,0,17,1.8);escena.add(l);lucesPared.push(l);}
@@ -245,17 +252,24 @@ for(let i=0;i<5;i++){const l=new THREE.PointLight(0xff9040,0,17,1.8);escena.add(
   for(let i=0;i<n;i++){const a=r()*Math.PI*2,e=Math.acos(r()*.92),d=230;
     pos[i*3]=Math.sin(e)*Math.cos(a)*d;pos[i*3+1]=Math.cos(e)*d*.55+18;pos[i*3+2]=Math.sin(e)*Math.sin(a)*d;}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  const estrellas=new THREE.Points(g,new THREE.PointsMaterial({color:0xcdd8ff,size:1.15,sizeAttenuation:false,fog:false,transparent:true,opacity:.85}));
+  const estrellas=new THREE.Points(g,new THREE.PointsMaterial({color:0xcdd8ff,size:2,sizeAttenuation:false,fog:false,transparent:true,opacity:.85}));
   estrellas.name='estrellas';escena.add(estrellas);
 }
 
 // ---------- Texturas procedurales (canvas) ----------
 function texturaCanvas(tam,dibujar,repX=1,repY=1){
   const c=document.createElement('canvas');c.width=c.height=tam;
-  dibujar(c.getContext('2d'),tam);
+  const ctx=c.getContext('2d');dibujar(ctx,tam);
+  // Paleta limitada + dithering ordenado: pixel-art procedural coherente.
+  try{const img=ctx.getImageData(0,0,tam,tam),d=img.data,bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+    for(let y=0;y<tam;y++)for(let x=0;x<tam;x++){const i=(y*tam+x)*4;if(d[i+3]<8)continue;
+      const umbral=(bayer[(y%4)*4+x%4]/16-.5)*18;
+      for(let k=0;k<3;k++)d[i+k]=Math.round(clamp(d[i+k]+umbral,0,255)/36)*36;}
+    ctx.putImageData(img,0,0);}catch(e){}
   const t=new THREE.CanvasTexture(c);
+  t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestMipmapNearestFilter;t.generateMipmaps=true;
   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repX,repY);
-  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;
+  t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=1;
   return t;
 }
 function grano(ctx,tam,r,cantidad,alfa){
@@ -510,20 +524,20 @@ const casillaAMundo=(c,tam)=>(c-tam/2+.5)*CELDA;
 
 // ---------- Materiales compartidos ----------
 const MAT={
-  pared:new THREE.MeshStandardMaterial({map:texPiedra,roughness:.94,metalness:0}),
-  capitel:new THREE.MeshStandardMaterial({map:texPiedra,color:0x9a9484,roughness:.95}),
-  suelo:new THREE.MeshStandardMaterial({map:texSuelo,roughness:.96}),
-  madera:new THREE.MeshStandardMaterial({map:texMadera,roughness:.85}),
-  maderaOscura:new THREE.MeshStandardMaterial({map:texMadera,color:0x8a6a4a,roughness:.9}),
-  hierro:new THREE.MeshStandardMaterial({color:0x3c4048,roughness:.45,metalness:.85}),
-  bronce:new THREE.MeshStandardMaterial({color:0xc8922e,roughness:.32,metalness:.95,emissive:0x3a2404}),
-  oro:new THREE.MeshStandardMaterial({color:0xffc83e,roughness:.25,metalness:.9,emissive:0x664d08}),
-  piedraOscura:new THREE.MeshStandardMaterial({map:texPiedra,color:0x6e6a62,roughness:.97}),
-  hiedra:new THREE.MeshStandardMaterial({map:texHiedra,transparent:true,alphaTest:.25,roughness:1,side:THREE.DoubleSide}),
+  pared:new THREE.MeshStandardMaterial({flatShading:true,map:texPiedra,roughness:.94,metalness:0}),
+  capitel:new THREE.MeshStandardMaterial({flatShading:true,map:texPiedra,color:0x9a9484,roughness:.95}),
+  suelo:new THREE.MeshStandardMaterial({flatShading:true,map:texSuelo,roughness:.96}),
+  madera:new THREE.MeshStandardMaterial({flatShading:true,map:texMadera,roughness:.85}),
+  maderaOscura:new THREE.MeshStandardMaterial({flatShading:true,map:texMadera,color:0x8a6a4a,roughness:.9}),
+  hierro:new THREE.MeshStandardMaterial({flatShading:true,color:0x3c4048,roughness:.45,metalness:.85}),
+  bronce:new THREE.MeshStandardMaterial({flatShading:true,color:0xc8922e,roughness:.32,metalness:.95,emissive:0x3a2404}),
+  oro:new THREE.MeshStandardMaterial({flatShading:true,color:0xffc83e,roughness:.25,metalness:.9,emissive:0x664d08}),
+  piedraOscura:new THREE.MeshStandardMaterial({flatShading:true,map:texPiedra,color:0x6e6a62,roughness:.97}),
+  hiedra:new THREE.MeshStandardMaterial({flatShading:true,map:texHiedra,transparent:true,alphaTest:.25,roughness:1,side:THREE.DoubleSide}),
   lava:new THREE.MeshBasicMaterial({map:texLava}),
-  cristal:new THREE.MeshStandardMaterial({color:0x7fd4ff,roughness:.15,metalness:.1,emissive:0x1c5f8a,transparent:true,opacity:.92}),
-  cristalEncendido:new THREE.MeshStandardMaterial({color:0xbdf0ff,roughness:.1,emissive:0x4fc4ff,emissiveIntensity:2.2,transparent:true,opacity:.96}),
-  pocion:new THREE.MeshStandardMaterial({color:0xff4a5e,roughness:.2,emissive:0x7a0f1e,transparent:true,opacity:.92}),
+  cristal:new THREE.MeshStandardMaterial({flatShading:true,color:0x7fd4ff,roughness:.15,metalness:.1,emissive:0x1c5f8a,transparent:true,opacity:.92}),
+  cristalEncendido:new THREE.MeshStandardMaterial({flatShading:true,color:0xbdf0ff,roughness:.1,emissive:0x4fc4ff,emissiveIntensity:2.2,transparent:true,opacity:.96}),
+  pocion:new THREE.MeshStandardMaterial({flatShading:true,color:0xff4a5e,roughness:.2,emissive:0x7a0f1e,transparent:true,opacity:.92}),
   tiza:new THREE.MeshBasicMaterial({map:texTiza,transparent:true,depthWrite:false}),
 };
 const GEO={
@@ -602,7 +616,7 @@ function construirSector(numSector,datosGuardados){
 
   const grupo=new THREE.Group();escena.add(grupo);
   escena.background=new THREE.Color(cfg.cielo);
-  escena.fog=new THREE.Fog(cfg.niebla,17,108);
+  escena.fog=new THREE.Fog(cfg.niebla,11,82);
   luzAmbiente.color.set(cfg.ambiente);luzAmbiente.intensity=1.05;
   luna.color.set(cfg.luna);
   MAT.pared.color.set(cfg.tintePared);
@@ -891,7 +905,7 @@ function crearInteractuables(elegir,r){
     const palo=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,1.25,8),MAT.maderaOscura);
     palo.position.y=.6;brazo.add(palo);
     const bola=new THREE.Mesh(new THREE.SphereGeometry(.19,14,12),
-      new THREE.MeshStandardMaterial({color:0xd8342a,roughness:.35,emissive:0x4a0803}));
+      new THREE.MeshStandardMaterial({flatShading:true,color:0xd8342a,roughness:.35,emissive:0x4a0803}));
     bola.position.y=1.28;brazo.add(bola);
     brazo.rotation.z=.65;g.add(brazo);
     haloLuz(g,0,1.1,0,0xff8a50,1.7);
@@ -906,7 +920,7 @@ function crearInteractuables(elegir,r){
     const base=new THREE.Mesh(new THREE.CylinderGeometry(1.25,1.4,.16,18),MAT.hierro);
     base.position.y=.08;base.receiveShadow=true;g.add(base);
     const disco=new THREE.Mesh(new THREE.CylinderGeometry(1.02,1.02,.14,18),
-      new THREE.MeshStandardMaterial({color:0x8a6a30,roughness:.4,metalness:.8,emissive:0x2a1c04}));
+      new THREE.MeshStandardMaterial({flatShading:true,color:0x8a6a30,roughness:.4,metalness:.8,emissive:0x2a1c04}));
     disco.position.y=.2;g.add(disco);
     const runa=new THREE.Mesh(new THREE.TorusGeometry(.55,.05,8,28),MAT.bronce);
     runa.rotation.x=Math.PI/2;runa.position.y=.29;g.add(runa);
@@ -1057,7 +1071,7 @@ function crearTrampas(r){
     const pinchos=new THREE.Group();
     for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){
       const pincho=new THREE.Mesh(new THREE.ConeGeometry(.21,1.15,7),
-        new THREE.MeshStandardMaterial({color:0xb8bcc4,roughness:.3,metalness:.9}));
+        new THREE.MeshStandardMaterial({flatShading:true,color:0xb8bcc4,roughness:.3,metalness:.9}));
       pincho.position.set(a*1.05,.55,b*1.05);pincho.castShadow=true;pinchos.add(pincho);
     }
     pinchos.position.y=-1.12;g.add(pinchos);
@@ -1072,7 +1086,7 @@ function crearTrampas(r){
 function crearMonstruo(tipo){
   const g=new THREE.Group();
   const escala=tipo==='guardian'?1.45:tipo==='corredor'?.92:1.08;
-  const tela=new THREE.MeshStandardMaterial({color:tipo==='corredor'?0x2a0f14:0x14161f,
+  const tela=new THREE.MeshStandardMaterial({flatShading:true,color:tipo==='corredor'?0x2a0f14:0x14161f,
     roughness:.95,emissive:0x05060a});
   const capa=new THREE.Mesh(new THREE.ConeGeometry(.78,2.5,11,3),tela);
   capa.position.y=1.25;capa.castShadow=true;g.add(capa);
@@ -1097,7 +1111,7 @@ function crearMonstruo(tipo){
     manga.position.y=-.62;brazo.add(manga);
     for(let d=0;d<3;d++){
       const garra=new THREE.Mesh(new THREE.ConeGeometry(.045,.42,6),
-        new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:.4}));
+        new THREE.MeshStandardMaterial({flatShading:true,color:0xd8d2c2,roughness:.4}));
       garra.position.set((d-1)*.11,-1.48,.05);
       garra.rotation.x=Math.PI;garra.rotation.z=(d-1)*.3;brazo.add(garra);
     }
@@ -1195,7 +1209,7 @@ const vistaAntorcha=new THREE.Group();
   const palo=new THREE.Mesh(new THREE.CylinderGeometry(.035,.05,.62,7),MAT.maderaOscura);
   palo.rotation.z=.5;vistaAntorcha.add(palo);
   const cabeza=new THREE.Mesh(new THREE.CylinderGeometry(.09,.06,.2,8),
-    new THREE.MeshStandardMaterial({color:0x2c2018,roughness:1}));
+    new THREE.MeshStandardMaterial({flatShading:true,color:0x2c2018,roughness:1}));
   cabeza.position.set(-.15,.3,0);vistaAntorcha.add(cabeza);
   const llama=new THREE.Sprite(new THREE.SpriteMaterial({map:texLlama,transparent:true,
     depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -1859,6 +1873,7 @@ $('btnFinMenu').onclick=()=>{juego.estado='menu';mostrarPantalla('menu');};
 
 // Ajustes UI
 $('selCalidad').value=ajustes.calidad;
+$('selPixel').value=ajustes.pixel||'doom';
 $('rngSens').value=Math.round(ajustes.sens*100);
 $('rngVol').value=Math.round(ajustes.volumen*100);
 $('chkSilencio').checked=ajustes.silencio;
@@ -1868,6 +1883,7 @@ $('selCalidad').onchange=e=>{
   luna.shadow.mapSize.set(ajustes.calidad==='alta'?2048:1024,ajustes.calidad==='alta'?2048:1024);
   if(luna.shadow.map){luna.shadow.map.dispose();luna.shadow.map=null;}
 };
+$('selPixel').onchange=e=>{ajustes.pixel=e.target.value;guardarAjustes();redimensionar();};
 $('rngSens').oninput=e=>{ajustes.sens=e.target.value/100;guardarAjustes();};
 $('rngVol').oninput=e=>{ajustes.volumen=e.target.value/100;guardarAjustes();AudioJuego.aplicarVolumen();};
 $('chkSilencio').onchange=e=>{ajustes.silencio=e.target.checked;guardarAjustes();AudioJuego.aplicarVolumen();};
